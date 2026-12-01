@@ -908,7 +908,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261128114000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261130204000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3019,9 +3019,17 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     setTimeout(() => { $('#cardPago').open = true; $('#cardPago').scrollIntoView({ behavior: 'smooth' }); $('#txtPago').focus(); }, 80);
     return true;
   }
+  // productos iguales en una sola fila (ej. 4 clickers → "Letras de clicker · 18"): la nota y el mensaje quedan cortos aunque el pedido sea largo
+  function juntarIguales(lista) {
+    const items = [], porNombre = {};
+    lista.forEach(i => { const k = nombreCorto(i.producto);
+      if (porNombre[k]) { porNombre[k].cantidad += Number(i.cantidad) || 0; porNombre[k].total += Number(i.total) || 0; }
+      else items.push(porNombre[k] = { producto: i.producto, cantidad: Number(i.cantidad) || 0, total: Number(i.total) || 0 }); });
+    return items;
+  }
   async function mensajeDePago(p) {
     if (faltanDatosPago()) return;
-    const items = p.items.filter(i => i.total > 0);
+    const items = juntarIguales(p.items.filter(i => i.total > 0));
     const total = items.reduce((a, i) => a + i.total, 0);
     const nombre = (p.cliente || '').replace(/^Cliente\s.*$/, '').split(' ')[0];
     const t = `¡Hola${nombre ? ' ' + nombre : ''}! 😊 Este es tu pedido ${p.numero} de Crea3d:\n\n` +
@@ -3038,7 +3046,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   async function imagenNota(p) {
     try { await Promise.all([document.fonts.load('900 60px Orbitron'), document.fonts.load('700 30px Figtree'), document.fonts.load('400 30px Figtree')]); } catch (e) {}
     const regalo = esRegalo(p);
-    const items = regalo ? p.items.filter(i => !esIncluido(i)) : p.items.filter(i => i.total > 0);
+    const items = juntarIguales(regalo ? p.items.filter(i => !esIncluido(i)) : p.items.filter(i => i.total > 0));
     const cli = buscarCliente(p.cliente) || {};
     const extras = [cli.cedula && 'C.I./RIF: ' + cli.cedula, cli.telefono && 'Tel: ' + cli.telefono].filter(Boolean);
     const sinPagar = (p.estado === 'Pedido' || debe(p)) && !regalo;
