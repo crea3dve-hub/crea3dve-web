@@ -1118,10 +1118,17 @@ function avisarCaja(){
     const firma = JSON.stringify(items) + palabras.join() + (cli.telefono || "") + (cli.ent || "") + (cli.dir || "");
     if(firma === pedidoEnviado) return;   // no mandar el mismo pedido dos veces
     pedidoEnviado = firma;
-    const body = JSON.stringify({accion:"pedidoWeb", id: Date.now().toString(36) + Math.random().toString(36).slice(2,8),
+    // si desde este teléfono ya mandó un pedido hace menos de 30 min, el nuevo REEMPLAZA al anterior (no se duplica)
+    let ult = null; try{ ult = JSON.parse(localStorage.getItem("c3_ultimoPedido") || "null"); }catch(e){}
+    if(ult && ult.firma === firma && Date.now() - ult.t < 30*60e3) return;   // exactamente el mismo: ya llegó
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+    const reemplaza = ult && Date.now() - ult.t < 30*60e3 ? ult.id : "";
+    const obj = {accion:"pedidoWeb", id, reemplaza,
       palabras: palabras.join(", "), texto: window.__pedidoCompleto ? textoFinal() : $("summary").textContent, items,
-      tipo: "Clicker", nombre: cli.nombre || "", telefono: cli.telefono || ""});
-    enviarPedido(JSON.parse(body));
+      tipo: "Clicker", nombre: cli.nombre || "", telefono: cli.telefono || ""};
+    if(reemplaza){ try{ guardarPend(pendientes().filter(x => { try{ return JSON.parse(x.body).id !== reemplaza; }catch(e){ return true; } })); }catch(e){} }
+    try{ localStorage.setItem("c3_ultimoPedido", JSON.stringify({id, t: Date.now(), firma})); }catch(e){}
+    enviarPedido(obj);
   }catch(e){}
 }
 $("ord-wa").addEventListener("click", avisarCaja);
