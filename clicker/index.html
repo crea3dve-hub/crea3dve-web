@@ -1142,7 +1142,9 @@ $("ord-skip").onclick = photoCopied;
 $("ord-close").onclick = ()=>{ $("order").hidden = true; document.body.classList.remove("sheet-open"); };
 
 $("copybtn").onclick=async()=>{
-  avisarCaja();   // si copian el pedido para mandarlo a mano, igual queda anotado en la página de ventas
+  // solo se anota en la página de ventas si ya dejó su nombre y teléfono (si no, no hay cómo contactarlo:
+  // ese pedido llega igual cuando lo pegue en WhatsApp, con su número)
+  const c = cliente(); if(c.nombre && telOK(c.telefono)) avisarCaja();
   const t=$("summary").textContent;
   try{ await navigator.clipboard.writeText(t); $("copybtn").textContent="Copiado"; setTimeout(()=>$("copybtn").textContent="Copiar pedido",1800); }
   catch(e){ const r=document.createRange(); r.selectNodeContents($("summary")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); $("copybtn").textContent="Seleccionado: copia con Ctrl+C"; }
