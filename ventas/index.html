@@ -2344,7 +2344,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           ${numero && teclas.length ? `<span class="imp-falta${falta.length || armFalta.length ? '' : ' ok'}">${falta.length ? '🖨️ Falta imprimir: ' + yFin(falta) + (armFalta.length ? ' · falta armar' : '') : armFalta.length ? '🔧 Impreso · falta armar: ' + yFin(armFalta.map(x => x.nombre.toLowerCase())) : '✓ Listo: impreso y armado'}</span>` : ''}
           <ul class="web-lin">${base ? `<li>🧱 Base <b>${esc(rc(base[1]))}</b> · ${esc(sinAst(base[2]))}${numero ? (baseLista ? ' · ✓ impresa' : ' · <b>por imprimir</b>') : ''}</li>` : ''}
             ${teclas.map((m, i) => `<li>${i + 1}. <b>${esc(m[1])}</b> → tecla ${esc(rc(m[2]))} · letra ${esc(rc(m[3]))}</li>`).join('')}
-            ${extras.concat(otras).filter(sigue).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+            ${extras.concat(otras.filter(x => !extras.includes(x))).filter(sigue).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
           ${link ? `<a class="btn chico" style="text-decoration:none;justify-self:start" target="_blank" rel="noopener" href="${esc(link)}">🔍 Ver el diseño en 3D</a>` : ''}
         </div>`;
       }).join('');
