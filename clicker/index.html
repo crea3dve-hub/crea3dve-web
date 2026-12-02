@@ -630,8 +630,9 @@ function charmIcon(t, c){
   return `<circle cx="22" cy="22" r="15" fill="none" stroke="#9AA394" stroke-width="2.5" stroke-dasharray="4 4"/><text x="22" y="22" dy=".36em" text-anchor="middle" font-family="Figtree, sans-serif" font-weight="800" font-size="18" fill="#7A8474">?</text>`;
 }
 function swatches(el, current, onPick){
-  el.innerHTML = COLORES_VISTA.map(n=>COLORES.find(c=>c[0]===n)).filter(c=>c && !FIL_QUITADO.has(c[0])).map(([n,h,css])=>{ const ag = FIL_AGOTADO.has(n);
+  const markup = COLORES_VISTA.map(n=>COLORES.find(c=>c[0]===n)).filter(c=>c && !FIL_QUITADO.has(c[0])).map(([n,h,css])=>{ const ag = FIL_AGOTADO.has(n);
     return `<button class="sw${ag?" sw-agotado":""}" style="background:${css||h}" title="${n}${ag?" (agotado)":""}" aria-label="${n}${ag?" agotado":""}" aria-pressed="${n===current}" data-n="${n}" ${ag?"disabled":""}></button>`; }).join("");
+  if (el.__c3SwatchMarkup !== markup) { el.innerHTML = markup; el.__c3SwatchMarkup = markup; }
   el.querySelectorAll(".sw").forEach(b=>b.onclick=()=>onPick(b.dataset.n));
 }
 function render(){
@@ -1686,6 +1687,7 @@ window.__render = render;
 
   (function loop(t){
     requestAnimationFrame(loop);
+    if (document.hidden) return;
     keyGroups.forEach((g,i)=>{ const p = presses.get(i); let dy = 0; if(p!==undefined){ const k=(t-p)/300; if(k<1) dy = -Math.sin(Math.min(1,k*1.6)*Math.PI/2)*3.4*(k<.62?1:Math.max(0,1-(k-.62)/.38)); else presses.delete(i); } g.position.y = (g.userData.y0||0)+(g.userData.lift||0)+dy; });
     if(focus){
       controls.target.lerp(focus.t, .14);
