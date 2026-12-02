@@ -2923,12 +2923,12 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const COLORES_FONDO = { 'plateado': 'linear-gradient(135deg,#F4F5F7,#C9CCD1 38%,#8E939A 62%,#F4F5F7)', 'morado metalizado': 'linear-gradient(135deg,#C7A6F2,#7E4FC0 38%,#4B2A80 62%,#C7A6F2)',
     'dorado': 'linear-gradient(135deg,#FFF6A6,#E2C233 38%,#9E8212 62%,#FFF6A6)' };
   // repinta sin mover nada: guarda dónde estabas en la lista y en el pedido abierto
-  function repintarLotes() {
+  function repintarLotes(irDirecto = false) {
     const y = $('#lotes').scrollTop, pn = $('#ltPanel'), py = pn ? pn.scrollTop : 0, mismo = pn && pn.dataset.v === ltVer;
     pintarLotes();
     $('#lotes').classList.toggle('con-panel', !!ltVer);
     $('#lotes').scrollTop = y;
-    const p2 = $('#ltPanel'); if (p2) { p2.dataset.v = ltVer; if (mismo) p2.scrollTop = py; else { const r = p2.querySelector('.resalta'); p2.scrollTop = r ? Math.max(0, r.offsetTop - 140) : 0; } }
+    const p2 = $('#ltPanel'); if (p2) { p2.dataset.v = ltVer; if (mismo && !irDirecto) p2.scrollTop = py; else { const r = p2.querySelector('.resalta'); p2.scrollTop = r ? Math.max(0, r.getBoundingClientRect().top - p2.getBoundingClientRect().top + p2.scrollTop - 100) : 0; } }
   }
   $('#lotes').addEventListener('change', e => {
     if (e.target.dataset.ltCant) { const items = e.target.dataset.ltCant.split(',').map(t => { const i = t.lastIndexOf(':'); return { id: t.slice(0, i), n: +t.slice(i + 1) }; });
@@ -2940,7 +2940,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       document.querySelectorAll('nav.tabs button[data-ir]').forEach(b => b.setAttribute('aria-selected', b.dataset.ir === 'pedidos')); pintarPedidos(); return; }
     if (e.target.closest('[data-lt-ocultar]')) { ltOcultar = !ltOcultar; ltRecien.clear(); repintarLotes(); return; }
     const ir = e.target.closest('[data-lt-ir]');
-    if (ir) { ltVer = ir.dataset.ltIr; ltRes = ir.dataset.ltRes; repintarLotes(); return; }
+    if (ir) { ltVer = ir.dataset.ltIr; ltRes = ir.dataset.ltRes; repintarLotes(true); return; }
     const k = e.target.closest('[data-lt-k]');
     if (k) { const id = k.dataset.ltK, sera = !ltHechas.has(id);
       if (ltParcial.has(id)) { const v = ltParcial.get(id); ltHechas.delete(id + '@' + v); ltCambio('hechas', id + '@' + v, false); ltParcial.delete(id); }
