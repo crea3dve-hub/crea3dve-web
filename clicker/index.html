@@ -401,7 +401,10 @@ const PRECIO_LLAVERO = 0.50, PRECIO_COLORES = 0.50;
 const COLORES_VISTA = ["Blanco","Amarillo mantequilla","Amarillo","Naranja","Rojo","Rosa","Rosado mate","Magenta claro","Púrpura mate","Lila","Violeta","Morado",
   "Azul celeste","Azul","Azul oscuro","Verde claro","Verde grama","Verde","Beige","Marrón","Gris","Negro","Plateado","Dorado","Mármol"];
 const FIL_QUITADO = new Set(["Fucsia","Celeste","Morado metalizado"]);   // ya no los tenemos: no salen en la página
-const FIL_AGOTADO = new Set([...FIL_QUITADO,"Púrpura mate"]);   // agotados por ahora (salen tachados); los quitados también cuentan como no disponibles
+// agotados por ahora (salen tachados). Se cambian desde crea3dve.com/ventas → Inventario → Colores:
+// la página usa al instante la última lista que vio este teléfono y por detrás trae la nueva.
+const AGOTADO_INICIAL = ["Púrpura mate","Rosado mate"];
+const FIL_AGOTADO = new Set([...FIL_QUITADO, ...(()=>{ try{ const c = JSON.parse(localStorage.getItem("c3_agotados") || "null"); if(Array.isArray(c)) return c; }catch(e){} return AGOTADO_INICIAL; })()]);
 const CADC = {"Blanco":"#F4F4F2", "Celeste":"#9CC7E8", "Azul":"#1F4FB8", "Verde":"#2E8B3E", "Verde limón":"#A6D84A", "Verde menta":"#7FC4A4", "Amarillo":"#F2D33A", "Naranja":"#F07A2A", "Rojo":"#D9262E", "Fucsia":"#E0306F", "Rosado":"#F49AC1"};   // colores de la cadenita
    // cadenita de colores en vez de la plateada
    // aro de llavero en vez de la cadena de bolitas
@@ -473,8 +476,10 @@ const ren = n => n === "Lila" ? n : (RENOMBRE[n] || n);
 const SYMS = {"♥":"corazón","★":"estrella","✿":"flor","☺":"carita","♣":"trébol","🐾":"huella","⚽":"balón","✝":"cruz","⚡":"rayo"};
 const EXTRA_SYMS = ["&"];
 const FONTS = [["Redonda","'Nunito', system-ui, sans-serif","Redonda"]];   // por ahora solo letra redonda (antes también: ["Comic","'Comic Neue', 'Comic Sans MS', cursive","Comic"])
-const MIX = ["Amarillo","Azul","Verde claro","Rojo","Rosa","Azul celeste","Naranja","Violeta","Verde grama","Magenta claro"].filter(c=>!FIL_AGOTADO.has(c));
-const LEGMIX = ["Morado","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Rosa"].filter(c=>!FIL_AGOTADO.has(c));
+const MIX0 = ["Amarillo","Azul","Verde claro","Rojo","Rosa","Azul celeste","Naranja","Violeta","Verde grama","Magenta claro"];
+const LEGMIX0 = ["Morado","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Blanco","Rosa"];
+let MIX = MIX0.filter(c=>!FIL_AGOTADO.has(c));
+let LEGMIX = LEGMIX0.filter(c=>!FIL_AGOTADO.has(c));
 const hex = n => (COLORES.find(c=>c[0]===n)||COLORES[0])[1];
 const bg = n => { const c = COLORES.find(c=>c[0]===n)||COLORES[0]; return c[2]||c[1]; };   // fondo para botones (degradados)
 window.SPECIAL = {"#D9342C":"rainbow", "#E7E6E2":"marble"};
@@ -497,7 +502,7 @@ st.font = Math.min(Math.max(0, st.font|0), FONTS.length-1);
 st.base = ren(st.base); st.tiles = (st.tiles||[]).map(ren); st.legs = (st.legs||[]).map(ren);
 if(st.mixTiles) st.mixTiles = st.mixTiles.map(ren); if(st.mixLegs) st.mixLegs = st.mixLegs.map(ren);
 st.charms.forEach(c=>{ c.c = ren(c.c); });
-const REEMPLAZO = ["Rojo","Naranja","Azul","Negro"].find(c=>!FIL_AGOTADO.has(c));   // color que toma el lugar de uno agotado
+let REEMPLAZO = ["Rojo","Naranja","Azul","Negro"].find(c=>!FIL_AGOTADO.has(c));   // color que toma el lugar de uno agotado
 // los que ya no tenemos se cambian por el más parecido de los nuevos
 const PARECIDO = {"Morado metalizado":"Violeta","Fucsia":"Rosa","Celeste":"Azul celeste","Púrpura mate":"Lila"};
 const cambioDe = c => PARECIDO[c] && !FIL_AGOTADO.has(PARECIDO[c]) ? PARECIDO[c] : REEMPLAZO;
@@ -823,6 +828,7 @@ const TEMAS = [
   {n:"elegante",  bases:["Negro","Blanco","Plateado","Beige","Azul oscuro"], tiles:["Blanco","Negro","Gris","Dorado","Plateado","Mármol","Beige","Azul oscuro"], acc:["Dorado","Negro","Blanco"], one:true},
   {n:"un color",  bases:["Blanco","Negro","Plateado"],                  tiles:["Rosa","Violeta","Azul celeste","Verde claro","Rojo","Azul","Amarillo","Naranja","Verde","Morado","Magenta claro","Rosado mate"], acc:["Blanco","Negro","Amarillo","Violeta","Rosa"], one:true},
 ];
+const TEMAS0 = TEMAS.map(t=>({...t}));   // originales (para volver a filtrar si cambian los agotados)
 TEMAS.forEach(t=>["bases","tiles","seq","acc"].forEach(k=>{ if(t[k]) t[k] = t[k].filter(c=>!FIL_AGOTADO.has(c)); }));   // sin filamentos agotados
 let lastRand = "";
 function randomize(){
@@ -866,7 +872,15 @@ const PALETAS = [
   {n:"Elegante",         tiles:["Negro","Blanco","Dorado","Plateado","Mármol"],                  bases:["Negro","Blanco","Beige"],               letras:["Dorado","Negro","Blanco"]},
   {n:"Arcoíris",         tiles:["Rojo","Naranja","Amarillo","Verde grama","Azul","Violeta"],     bases:["Blanco","Negro"],                       letras:["Blanco","Negro"]},
 ];
+const PALETAS0 = PALETAS.map(p=>({...p}));
 PALETAS.forEach(p=>["tiles","bases","letras"].forEach(k=>{ p[k] = p[k].filter(c=>!FIL_AGOTADO.has(c) && COLORES.some(x=>x[0]===c)); }));
+// vuelve a filtrar todo con la lista nueva de agotados
+function aplicarAgotados(){
+  MIX = MIX0.filter(c=>!FIL_AGOTADO.has(c)); LEGMIX = LEGMIX0.filter(c=>!FIL_AGOTADO.has(c));
+  REEMPLAZO = ["Rojo","Naranja","Azul","Negro"].find(c=>!FIL_AGOTADO.has(c));
+  TEMAS.forEach((t,i)=>["bases","tiles","seq","acc"].forEach(k=>{ if(TEMAS0[i][k]) t[k] = TEMAS0[i][k].filter(c=>!FIL_AGOTADO.has(c)); }));
+  PALETAS.forEach((p,i)=>["tiles","bases","letras"].forEach(k=>{ p[k] = PALETAS0[i][k].filter(c=>!FIL_AGOTADO.has(c) && COLORES.some(x=>x[0]===c)); }));
+}
 let palActiva = -1, lastPal = "";
 function letraPara(tile, letras){
   const ok = shuffle(letras).filter(c=>c!==tile && contrast(c,tile)>=2.6);
@@ -1072,6 +1086,19 @@ async function startPhoto(){
 }
 /* ---------- avisa a la caja de Crea3d que llegó un pedido (para registrarlo como pendiente) ---------- */
 const CAJA_API = "https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec";
+// colores agotados: se traen por detrás cuando la página ya cargó (no la hace más lenta)
+function traerAgotados(){
+  fetch(CAJA_API + "?colores=1").then(r=>r.json()).then(j=>{
+    if(!j || !j.ok || !Array.isArray(j.agotados)) return;
+    const nombres = j.agotados.map(x=>(COLORES.find(c=>c[0].toLowerCase()===String(x).trim().toLowerCase())||[])[0]).filter(Boolean);
+    try{ localStorage.setItem("c3_agotados", JSON.stringify(nombres)); }catch(e){}
+    const antes = [...FIL_AGOTADO].filter(c=>!FIL_QUITADO.has(c)).sort().join("|");
+    if(antes === nombres.slice().sort().join("|")) return;
+    FIL_AGOTADO.clear(); FIL_QUITADO.forEach(c=>FIL_AGOTADO.add(c)); nombres.forEach(c=>FIL_AGOTADO.add(c));
+    aplicarAgotados(); sinAgotados(); render(); pintarPaletas();
+  }).catch(()=>{});
+}
+if(document.readyState === "complete") setTimeout(traerAgotados, 300); else addEventListener("load", ()=>setTimeout(traerAgotados, 300));
 const NOMBRE_AROS = {peq:"Aro redondo pequeño (metal)", gra:"Aro redondo grande (metal)", cor:"Corazón con puntitos (metal)", flor:"Flor con giratorio (metal)"};
 const NOMBRE_CHARMS = {carita:"Charm carita feliz", flor:"Charm flor", pelota:"Charm pelota de fútbol"};
 const NOMBRE_OBJ = {smore:"S'more de chocolate", tostada:"Tostada con mantequilla", margarita:"Margarita", queso:"Queso", libros:"Mini libros", mascota:"Mascota virtual"};
