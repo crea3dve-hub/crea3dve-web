@@ -486,6 +486,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   .cola{bottom:16px}
   .aviso{bottom:80px}
 }
+.chips-color{display:flex;flex-wrap:wrap;gap:8px}
+.chip-color{display:inline-flex;align-items:center;gap:7px;padding:7px 12px 7px 8px;border:1.5px solid #D7DDD0;border-radius:999px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:#141712;cursor:pointer}
+.chip-color span{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none}
+.chip-color.agotado{background:#F3F3F1;color:#9A9F95;text-decoration:line-through;border-style:dashed}
+.chip-color.agotado span{opacity:.35}
 </style>
 </head>
 <body>
@@ -660,6 +665,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <button class="btn primario" id="btnSumarStock">Sumar</button>
       </div>
       <p class="chico" style="margin:6px 0 0">¿Se dañaron algunas? Escribe un número negativo (ej. −2) y toca Sumar.</p>
+    </div>
+    <div class="card">
+      <b>🎨 Colores de filamento</b>
+      <p class="chico" style="margin:4px 0 10px">Toca un color para marcarlo <b>agotado</b> (tachado) o volverlo a poner disponible. La página del clicker se actualiza sola: los clientes no lo pueden elegir y no sale en Al azar ni en las paletas.</p>
+      <div id="listaColores" class="chips-color"></div>
     </div>
     <div class="card" id="listaInventario"></div>
     <details class="card">
@@ -908,7 +918,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207154500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207161500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2369,7 +2379,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <div class="pedido-cab"><div><span class="num">${esc(w.palabras || 'Pedido web')}</span><div class="chico">${esc(w.tipo || 'Clicker')} · ${esc(w.fecha)}</div></div><b>${w.total ? fmt(w.total) : 'Por cotizar'}</b></div>
         ${w.nombre || w.telefono ? `<div class="web-cli"><div><b>${esc(w.nombre || 'Sin nombre')}</b>${w.telefono ? `<div class="chico">${esc(w.telefono)}</div>` : ''}</div>${waCliente(w) ? `<a class="btn chico primario" href="${waCliente(w)}" target="_blank" rel="noopener">Escribirle</a>` : ''}</div>` : ''}
         ${/^https:\/\//.test(w.foto || '') ? `<a class="web-foto" href="${esc(w.foto)}" target="_blank" rel="noopener">📸 Ver la foto que mandó</a>` : (w.foto ? `<div class="chico">${esc(w.foto)}</div>` : '')}
-        <ul class="lista-items">${w.items.map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
+        <ul class="lista-items">${juntarIguales(w.items).map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
         ${w.texto ? detalleWeb(w.texto) : ''}
         ${webAbierto === w.fila ? `<div class="dos">
             <div><label>Cédula</label><input data-wk="cedula" inputmode="numeric"></div>
@@ -3037,7 +3047,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       return `<div class="card">${detAbierto.has(p.numero) && todoListo(p) ? `<button type="button" class="btn-listo" data-det="${esc(p.numero)}" style="float:right;margin-left:8px">Resumir ▲</button>` : ''}
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div></div>
         <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? (debe(p) ? 'Entregado · ' : '') + 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : debe(p) ? 'Entregado · debe' : PILL_TXT[p.estado] || p.estado || '—')}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div></div></div>
-        <ul class="lista-items">${p.items.map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
+        <ul class="lista-items">${juntarIguales(p.items).map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
         ${p.diseno ? detalleWeb(p.diseno, p.items, p.estado === 'Pedido' || p.estado === 'Pagado' ? p.numero : null) : ''}
         ${p.nota ? `<p class="chico" style="margin:4px 0 8px">📝 ${esc(p.nota)}</p>` : ''}
         ${cajaAbonos(p)}
@@ -3259,7 +3269,27 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
 
   /* ---------- Inventario ---------- */
   let editProd = null;
+  // filamentos que se pueden elegir en crea3dve.com/clicker (mismo nombre y color que allá)
+  const FILAMENTOS = [['Blanco','#F2F1EC'],['Negro','#242424'],['Gris','#8C8F94'],['Beige','#C6A77E'],['Plateado','#C9CCD1'],['Rojo','#D52A2F'],
+    ['Naranja','#F27B30'],['Amarillo','#F8D62A'],['Amarillo mantequilla','#F2E3A2'],['Marrón','#7B4A2D'],['Madera','#C8B08A'],['Verde claro','#B5D99C'],['Verde','#3DA857'],
+    ['Verde grama','#6DBE45'],['Azul celeste','#7C93DE'],['Azul','#2A5BC9'],['Azul oscuro','#1E3550'],['Lila','#C2A6F0'],['Violeta','#5B3AA6'],['Morado','#6A2C6E'],
+    ['Púrpura mate','#E3B1DD'],['Magenta claro','#C65AC9'],['Rosado mate','#E3A6B6'],['Rosa','#DC3D6A'],['Dorado','#E2C233'],['Mármol','#E7E6E2']];
+  const agotadosDe = () => Array.isArray(datos.agotados) ? datos.agotados : ['Púrpura mate', 'Rosado mate'];
+  function pintarColores() {
+    const ag = new Set(agotadosDe().map(x => String(x).toLowerCase()));
+    $('#listaColores').innerHTML = FILAMENTOS.map(([n, h]) => { const a = ag.has(n.toLowerCase());
+      return `<button type="button" class="chip-color${a ? ' agotado' : ''}" data-color="${esc(n)}" aria-pressed="${a}"><span style="background:${h}"></span>${esc(n)}</button>`; }).join('');
+  }
+  $('#listaColores').addEventListener('click', e => {
+    const b = e.target.closest('[data-color]'); if (!b) return;
+    const n = b.dataset.color, antes = agotadosDe(), lista = antes.filter(x => String(x).toLowerCase() !== n.toLowerCase());
+    const agotar = lista.length === antes.length;
+    if (agotar) lista.push(n);
+    datos.agotados = lista; pintarColores();
+    accionFondo({ accion: 'colores', agotados: lista }, n + (agotar ? ' agotado' : ' disponible'));
+  });
   function pintarInventario() {
+    pintarColores();
     $('#stProd').innerHTML = datos.productos.map(p => `<option>${esc(p.nombre)}</option>`).join('');
     $('#listaInventario').innerHTML = datos.productos.map((p, i) => editProd === p.nombre ? `
       <div class="inv-edit" data-i="${i}">
