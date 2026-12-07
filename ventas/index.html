@@ -921,7 +921,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207170000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207170500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2975,7 +2975,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // lista en texto de todo lo que falta por imprimir, placa por placa (para pegarla en un mensaje)
   function textoLista() {
     if (!ltFuera) aplicarLote(datos.lote);
-    const { teclas, bases, charms, prods } = datosLotes();
+    const { teclas, bases, charms } = datosLotes();
     const act = x => !ltFuera.has(x.v), falta = x => x.n - hechoN(x), pend = x => act(x) && falta(x) > 0;
     const PALABRA = Object.fromEntries(Object.entries(SIMBOLO).map(([w, s]) => [s, w]));
     const piezas = [];
@@ -3000,9 +3000,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       pl.items.slice().sort((a, b) => orden[a.tipo] - orden[b.tipo] || pos(c1(a)) - pos(c1(b)) || pos(c2(a)) - pos(c2(b)) || String(a.x.pal).localeCompare(b.x.pal)).forEach(it => out.push(linea(it)));
     });
     if (sinColor.length) out.push('', 'Charms personalizados: ' + sinColor.map(c => `${c.nombre} (${c.pal})${veces(falta(c))}`).join(', '));
-    const pp = prods.filter(pend), gp = {}; pp.forEach(x => { (gp[x.nombre] = gp[x.nombre] || []).push(x.pal + ' ' + x.v); });
-    if (pp.length) { out.push('', 'Productos:'); Object.keys(gp).forEach(n => out.push(`- ${n}${veces(gp[n].length)} · ${[...new Set(gp[n])].join(', ')}`)); }
-    if (!piezas.length && !sinColor.length && !pp.length) out.push('', 'No hay nada por imprimir.');
+    if (!piezas.length && !sinColor.length) out.push('', 'No hay nada por imprimir.');
     return out.join('\n');
   }
   async function copiarLista() {
