@@ -491,6 +491,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
 .chip-color span{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none}
 .chip-color.agotado{background:#F3F3F1;color:#9A9F95;text-decoration:line-through;border-style:dashed}
 .chip-color.agotado span{opacity:.35}
+.btn-vermas{display:block;width:100%;margin:6px 0 4px;padding:10px;border:1.5px dashed #BFD8AE;border-radius:12px;background:#F4FAEF;color:#2F7D12;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -918,7 +919,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207162500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207163000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2315,7 +2316,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         });
         Object.values(firma).filter(g => g.length > 1).forEach(g => g.forEach(n => { grupoDe[n] = g; }));
       }
-      const html = bloques.map((b, n) => {
+      const partesHtml = bloques.map((b, n) => {
         const base = /🧱 Base:\s*(?:\S+\s+)?\*([^*]+)\*\s*·\s*([^\n]+)/.exec(b);
         if (grupoDe[n]) return grupoDe[n][0] === n ? grupoHtml(bloques, grupoDe[n], numero) : '';
         if (numero && bloques.length > 1 && !detAbierto.has(numero + '-' + n) && bloqueListo(b, numero, n)) {
@@ -2357,7 +2358,12 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
             ${extras.concat(otras.filter(x => !extras.includes(x))).filter(sigue).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
           ${link ? `<a class="btn chico" style="text-decoration:none;justify-self:start" target="_blank" rel="noopener" href="${esc(link)}">🔍 Ver el diseño en 3D</a>` : ''}
         </div>`;
-      }).join('');
+      });
+      // pedidos largos: solo se ve el primer clicker; "Ver los otros" despliega el resto (así se llega rápido al siguiente pedido)
+      const visibles = partesHtml.filter(Boolean), todos = numero + '-todos';
+      const abierto = !numero || visibles.length <= 1 || detAbierto.has(todos) || (disEdit && disEdit.numero === numero);
+      const html = abierto ? visibles.join('') + (numero && visibles.length > 1 && detAbierto.has(todos) ? `<button type="button" class="btn-vermas" data-det="${esc(todos)}">▲ Ver menos</button>` : '')
+        : visibles[0] + `<button type="button" class="btn-vermas" data-det="${esc(todos)}">▼ Ver los otros ${visibles.length - 1} clickers</button>`;
       const filaListos = listos.length ? `<div class="clk-listos"><div class="imp-lab">✓ Listos · ${listos.length} de ${bloques.length}</div><div class="clk-listos-f">${listos.join('')}</div></div>` : '';
       return `<div class="web-det">${filaListos}${html}<details><summary>Ver el mensaje completo</summary><div class="web-txt">${esc(sinAst(texto))}</div></details></div>`;
     } catch (e) { return `<div class="web-txt">${esc(sinAst(texto))}</div>`; }
