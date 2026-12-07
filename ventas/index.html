@@ -492,6 +492,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
 .chip-color.agotado{background:#F3F3F1;color:#9A9F95;text-decoration:line-through;border-style:dashed}
 .chip-color.agotado span{opacity:.35}
 .btn-vermas{display:block;width:100%;margin:6px 0 4px;padding:10px;border:1.5px dashed #BFD8AE;border-radius:12px;background:#F4FAEF;color:#2F7D12;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.lt-alerta{display:block;width:100%;text-align:left;margin-top:10px;padding:10px 12px;border:1.5px solid #F0C9A8;border-radius:12px;background:#FCEEE2;color:#8A3E12;font:inherit;font-size:14px;cursor:pointer}
+.lt-prod .cap{background:#EEF0EB;color:#141712;font-size:22px}
 </style>
 </head>
 <body>
@@ -919,7 +921,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207165000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207170000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2627,11 +2629,23 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // Se arma solo al abrirla (no hace lenta la página). Lo marcado como impreso se guarda en este teléfono.
   const leerSet = k => { try { return new Set(JSON.parse(leer(k) || '[]')); } catch (e) { return new Set(); } };
   var ltFuera = null, ltHechas = null, ltOcultar = true;   // de entrada se esconden las piezas ya impresas
+  // productos que se imprimen enteros (nacimiento, soporte de teléfono…): una pieza por unidad para marcarla como impresa
+  const NO_IMPRIME = /^(Clicker|Charm|Base de clicker|Switch|Delivery|Extra|Descuento|Sistema Clicker|Cadenita|Aro )|\(metal\)/i;
+  function prodsDe(p) {
+    const por = {}, out = [];
+    p.items.forEach(i => { if (NO_IMPRIME.test(i.producto) || esIncluido(i) || !(i.cantidad > 0)) return;
+      const k = sinAcento(nombreCorto(i.producto)).replace(/[^a-z0-9]+/g, '').slice(0, 20) || 'prod';
+      (por[k] = por[k] || { nombre: nombreCorto(i.producto), n: 0, k }).n += i.cantidad; });
+    Object.values(por).forEach(x => { for (let j = 0; j < Math.min(x.n, 60); j++) out.push({ id: p.numero + '-prod-' + x.k + '-' + j, nombre: x.nombre, v: p.numero, pal: (p.cliente || '').split(' ')[0], n: 1, j, de: x.n }); });
+    return out;
+  }
   function datosLotes() {
-    const peds = [], teclas = [], sinDiseno = [], bases = [], charms = [];
+    const peds = [], teclas = [], sinDiseno = [], bases = [], charms = [], prods = [];
     datos.ventas.filter(p => p.estado === 'Pedido' || p.estado === 'Pagado').forEach(p => {
       const letras = p.items.filter(i => esLetra(i.producto)).reduce((a, i) => a + i.cantidad, 0);
-      if (!p.diseno) { if (letras) sinDiseno.push(p.numero + ' · ' + (p.cliente || '') + ' · ' + letras + ' teclas'); return; }
+      const susProds = prodsDe(p); prods.push(...susProds);
+      if (!p.diseno) { if (letras) sinDiseno.push(p.numero + ' · ' + (p.cliente || '') + ' · ' + letras + ' teclas');
+        if (susProds.length) peds.push({ v: p.numero, c: (p.cliente || '').split(' ')[0], n: 0, ids: susProds.map(x => x.id) }); return; }
       const bloques = p.diseno.split(/\*?━━━ Clicker \d+ ━━━\*?/), bs = bloques.length > 1 ? bloques.slice(1) : bloques;
       const lista = [], susBases = [], susCharms = [];
       bs.forEach((b, n) => {
@@ -2652,14 +2666,15 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       susBases.forEach(x => { x.n = n; bases.push(x); });
       susCharms.forEach(x => { x.n = n; charms.push(x); });
       if (letras > enDiseno * n) sinDiseno.push(p.numero + ' · ' + (p.cliente || '') + ' · ' + (letras - enDiseno * n) + ' teclas más, sin diseño');
-      peds.push({ v: p.numero, c: (p.cliente || '').split(' ')[0], n: enDiseno * n, ids: lista.map(t => t.id).concat(susBases.map(x => x.id), susCharms.map(x => x.id)) });
+      peds.push({ v: p.numero, c: (p.cliente || '').split(' ')[0], n: enDiseno * n, ids: lista.map(t => t.id).concat(susBases.map(x => x.id), susCharms.map(x => x.id), susProds.map(x => x.id)) });
     });
-    return { peds, teclas, sinDiseno, bases, charms };
+    return { peds, teclas, sinDiseno, bases, charms, prods };
   }
   function pintarLotes() {
     if (!ltFuera) aplicarLote(datos.lote);
-    const { peds, teclas, sinDiseno, bases, charms } = datosLotes();
-    const charmsAct = charms.filter(x => !ltFuera.has(x.v));
+    const { peds, teclas, sinDiseno, bases, charms, prods } = datosLotes();
+    const charmsAct = charms.filter(x => !ltFuera.has(x.v)), prodsAct = prods.filter(x => !ltFuera.has(x.v));
+    const prodsFaltan = prodsAct.filter(x => !ltHechas.has(x.id)).length;
     // charms agrupados por modelo, y dentro por color
     const gc = {};
     charmsAct.forEach(x => { const c = x.color || (x.tipo === 'pers' ? 'el que pidió cada cliente' : 'como en el diseño'); ((gc[x.modelo] = gc[x.modelo] || {})[c] = gc[x.modelo][c] || []).push(x); });
@@ -2668,9 +2683,9 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     const basesAct = bases.filter(x => !ltFuera.has(x.v));
     // pedidos que todavía tienen algo por imprimir (los que ya están completos no salen)
     const pedsPend = peds.filter(x => !ltFuera.has(x.v) && x.ids.some(id => !ltHechas.has(id) || ltRecien.has(id)));
-    const enVista = ltVista === 'letras' ? activas : ltVista === 'placas' ? activas.concat(basesAct, charmsAct)   /* los charms personalizados (sin color) también cuentan: salen abajo, aparte */ : ltVista === 'bases' ? basesAct : ltVista === 'charms' ? charmsAct : ltVista === 'pedidos' ? activas.concat(basesAct, charmsAct) : activas;
+    const enVista = ltVista === 'letras' ? activas : ltVista === 'placas' ? activas.concat(basesAct, charmsAct)   /* los charms personalizados (sin color) también cuentan: salen abajo, aparte */ : ltVista === 'bases' ? basesAct : ltVista === 'charms' ? charmsAct : ltVista === 'pedidos' ? activas.concat(basesAct, charmsAct, prodsAct) : ltVista === 'productos' ? prodsAct : activas;
     const total = enVista.reduce((a, t) => a + t.n, 0), hechas = enVista.reduce((a, t) => a + hechoN(t), 0);
-    const queEs = ltVista === 'placas' ? ['pieza', 'piezas', 'lista', 'listas'] : ltVista === 'pedidos' ? ['pieza', 'piezas', 'lista', 'listas'] : ltVista === 'bases' ? ['base', 'bases', 'lista', 'listas'] : ltVista === 'charms' ? ['charm', 'charms', 'listo', 'listos'] : ['tecla', 'teclas', 'lista', 'listas'];
+    const queEs = ltVista === 'placas' ? ['pieza', 'piezas', 'lista', 'listas'] : ltVista === 'pedidos' ? ['pieza', 'piezas', 'lista', 'listas'] : ltVista === 'bases' ? ['base', 'bases', 'lista', 'listas'] : ltVista === 'charms' ? ['charm', 'charms', 'listo', 'listos'] : ltVista === 'productos' ? ['producto', 'productos', 'listo', 'listos'] : ['tecla', 'teclas', 'lista', 'listas'];
     // bases agrupadas por color, y dentro por tamaño y tipo (las del mismo modelo se imprimen juntas)
     const gb = {};
     basesAct.forEach(x => { const m = x.tam + ' teclas · ' + x.tipo; ((gb[x.color] = gb[x.color] || {})[m] = gb[x.color][m] || []).push(x); });
@@ -2702,9 +2717,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <button type="button" data-lt-vista="teclas" aria-pressed="${ltVista === 'teclas'}">⌨️ Teclas · ${activas.reduce((a, t) => a + t.n - hechoN(t), 0)}</button>
         <button type="button" data-lt-vista="bases" aria-pressed="${ltVista === 'bases'}">🧱 Bases · ${basesAct.reduce((a, t) => a + t.n - hechoN(t), 0)}</button>
         <button type="button" data-lt-vista="charms" aria-pressed="${ltVista === 'charms'}">✨ Charms · ${charmsAct.reduce((a, t) => a + t.n - hechoN(t), 0)}</button>
+        <button type="button" data-lt-vista="productos" aria-pressed="${ltVista === 'productos'}">🖨️ Productos · ${prodsFaltan}</button>
       </div>
+      ${prodsFaltan && ltVista !== 'productos' && ltVista !== 'pedidos' ? `<button type="button" class="lt-alerta" data-lt-vista="productos">🖨️ También faltan <b>${prodsFaltan} ${prodsFaltan === 1 ? 'producto' : 'productos'}</b> por imprimir (${esc([...new Set(prodsAct.filter(x => !ltHechas.has(x.id)).map(x => x.nombre))].join(', '))}) ›</button>` : ''}
       <button type="button" class="btn chico" data-lt-ocultar style="margin-top:10px">${ltOcultar ? '👁 Mostrar también las que ya imprimí' : '🙈 Esconder las que ya imprimí'}</button>
-      ${ltVista === 'letras' ? pintarPorLetra(activas, vis, fondo) : ltVista === 'placas' ? pintarPlacas(activas, basesAct, charmsAct) : ltVista === 'pedidos' ? (pedsPend.map(x => verPedidoLote(x.v, teclas, bases, charms, true)).join('') || '<p class="vacio">Todos los pedidos están impresos. 🎉</p>') : ltVista === 'charms' ? (Object.keys(gc).sort((a, b) => (a === 'Charm personalizado') - (b === 'Charm personalizado') || cuentaB(gc[b]) - cuentaB(gc[a]) || a.localeCompare(b)).filter(mo => hayVis(gc[mo])).map(mo => `<section class="lt-grupo">
+      ${ltVista === 'letras' ? pintarPorLetra(activas, vis, fondo) : ltVista === 'placas' ? pintarPlacas(activas, basesAct, charmsAct) : ltVista === 'pedidos' ? (pedsPend.map(x => verPedidoLote(x.v, teclas, bases, charms, true)).join('') || '<p class="vacio">Todos los pedidos están impresos. 🎉</p>') : ltVista === 'productos' ? pintarProductosLote(prodsAct, vis) : ltVista === 'charms' ? (Object.keys(gc).sort((a, b) => (a === 'Charm personalizado') - (b === 'Charm personalizado') || cuentaB(gc[b]) - cuentaB(gc[a]) || a.localeCompare(b)).filter(mo => hayVis(gc[mo])).map(mo => `<section class="lt-grupo">
         <div class="lt-gcab"><div><b>${esc(mo)}</b><span class="chico">${faltanDe(gc[mo])} por imprimir · ${cuentaB(gc[mo])} en total</span></div></div>
         ${Object.keys(gc[mo]).sort((a, b) => gc[mo][b].length - gc[mo][a].length || a.localeCompare(b)).filter(c => gc[mo][c].some(vis)).map(c => `<div class="lt-sub"><div>${COLOR_HEX[c] ? `<span class="lt-dot" style="background:${fondo(c)}"></span>` : ''}${esc(rc(c))}${cantGrupo(gc[mo][c])}</div>
           <div class="lt-keys">${gc[mo][c].filter(vis).map(x => `<div class="lt-k lt-charm" aria-pressed="${ltHechas.has(x.id)}"><button type="button" class="cap-b" data-lt-k="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}" aria-label="${esc(mo)} ${esc(x.nombre || c)}, de ${esc(x.pal)}">
@@ -2798,12 +2815,21 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         l = l.replace(/\*/g, '').replace(/\s*—\s*\$[\d.,]+/, '').replace(/\(sujeto a disponibilidad\)/, '').trim();
         return `<p${titulo ? ' class="t"' : ''}${tecla ? ' style="padding-left:10px"' : ''}>${esc(l)}</p>`; }).join('');
   }
+  const chipProd = (x, resalta, corto) => `<button type="button" class="lt-k lt-prod${resalta ? ' resalta' : ''}" data-lt-k="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}" aria-label="${esc(x.nombre)}${x.de > 1 ? ' ' + (x.j + 1) + ' de ' + x.de : ''}">
+          <span class="cap">${ltHechas.has(x.id) ? '✓' : '🖨️'}</span><small>${corto ? (x.de > 1 ? (x.j + 1) + ' de ' + x.de : '') : esc(x.nombre) + (x.de > 1 ? ' · ' + (x.j + 1) + '/' + x.de : '')}</small></button>`;
+  function pintarProductosLote(prodsAct, vis) {
+    const g = {}; prodsAct.forEach(x => (g[x.nombre] = g[x.nombre] || []).push(x));
+    return Object.keys(g).sort((a, b) => g[b].length - g[a].length || a.localeCompare(b)).filter(n => g[n].some(vis)).map(n => `<section class="lt-grupo">
+        <div class="lt-gcab"><div><b>${esc(n)}</b><span class="chico">${g[n].filter(x => !ltHechas.has(x.id)).length} por imprimir · ${g[n].length} en total</span></div></div>
+        <div class="lt-keys">${g[n].filter(vis).map(x => `<div class="lt-k" aria-pressed="${ltHechas.has(x.id)}">${chipProd(x, false, true)}<button type="button" class="ver-b" data-lt-ir="${esc(x.v)}" data-lt-res="${esc(x.id)}" aria-label="Ver el pedido"><small>${esc(x.pal)} · ${esc(x.v)} ›</small></button></div>`).join('')}</div>
+      </section>`).join('') || '<p class="vacio">No hay productos por imprimir. 🎉</p>';
+  }
   function verPedidoLote(v, teclas, bases, charms, enLista) {
     const ver = x => !enLista || !(ltOcultar && ltHechas.has(x.id) && !ltRecien.has(x.id));
     const p = datos.ventas.find(x => x.numero === v); if (!p) return '';
     const mias = teclas.filter(t => t.v === v), por = {};
     mias.forEach(t => { const k = t.id.split('-').slice(-2, -1)[0]; (por[k] = por[k] || []).push(t); });
-    const misBases = (bases || []).filter(x => x.v === v), misCharms = (charms || []).filter(x => x.v === v), todo = mias.concat(misBases, misCharms);
+    const misProds = prodsDe(p), misBases = (bases || []).filter(x => x.v === v), misCharms = (charms || []).filter(x => x.v === v), todo = mias.concat(misBases, misCharms, misProds);
     const h = todo.filter(t => ltHechas.has(t.id)).length, fuera = ltFuera.has(v);
     const fondo = c => COLORES_FONDO[c] || hexDe(c);
     const oscuro = c => !['blanco', 'beige', 'amarillo', 'plateado', 'dorado', 'celeste', 'verde claro', 'mármol', 'amarillo mantequilla', 'rosado mate', 'madera', 'púrpura mate', ''].includes(c);
@@ -2833,6 +2859,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         ${cs.length ? `<div class="lt-col charms"><span class="lt-lab">Charms</span><div class="lt-keys">${cs.map(x => `<button type="button" class="lt-k lt-charm${ltRes === x.id ? ' resalta' : ''}" data-lt-k="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}" aria-label="${esc(charmNombre(x))}">
           <span class="cap dib">${charmDibujo(x, 44)}</span><small>${esc(charmNombre(x))}</small></button>`).join('')}</div></div>` : ''}
         </div>${completo ? `<div class="lt-det">${detalleBloque(blq)}</div>` : ''}</div>`; }).join('')}
+      ${misProds.filter(ver).length ? `<div class="lt-clk"><div class="lt-clk-t">Productos para imprimir</div><div class="lt-keys">${misProds.filter(ver).map(x => chipProd(x, ltRes === x.id)).join('')}</div></div>` : ''}
       <button type="button" class="btn chico" data-lt-sacar="${esc(v)}" style="margin-top:12px">${fuera ? '➕ Volver a meterlo en la lista' : '➖ Sacarlo de la lista (ya está hecho)'}</button>
     </section>`;
   }
@@ -2948,7 +2975,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // lista en texto de todo lo que falta por imprimir, placa por placa (para pegarla en un mensaje)
   function textoLista() {
     if (!ltFuera) aplicarLote(datos.lote);
-    const { teclas, bases, charms } = datosLotes();
+    const { teclas, bases, charms, prods } = datosLotes();
     const act = x => !ltFuera.has(x.v), falta = x => x.n - hechoN(x), pend = x => act(x) && falta(x) > 0;
     const PALABRA = Object.fromEntries(Object.entries(SIMBOLO).map(([w, s]) => [s, w]));
     const piezas = [];
@@ -2973,7 +3000,9 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       pl.items.slice().sort((a, b) => orden[a.tipo] - orden[b.tipo] || pos(c1(a)) - pos(c1(b)) || pos(c2(a)) - pos(c2(b)) || String(a.x.pal).localeCompare(b.x.pal)).forEach(it => out.push(linea(it)));
     });
     if (sinColor.length) out.push('', 'Charms personalizados: ' + sinColor.map(c => `${c.nombre} (${c.pal})${veces(falta(c))}`).join(', '));
-    if (!piezas.length && !sinColor.length) out.push('', 'No hay nada por imprimir.');
+    const pp = prods.filter(pend), gp = {}; pp.forEach(x => { (gp[x.nombre] = gp[x.nombre] || []).push(x.pal + ' ' + x.v); });
+    if (pp.length) { out.push('', 'Productos:'); Object.keys(gp).forEach(n => out.push(`- ${n}${veces(gp[n].length)} · ${[...new Set(gp[n])].join(', ')}`)); }
+    if (!piezas.length && !sinColor.length && !pp.length) out.push('', 'No hay nada por imprimir.');
     return out.join('\n');
   }
   async function copiarLista() {
@@ -3063,6 +3092,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div></div>
         <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? (debe(p) ? 'Entregado · ' : '') + 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : debe(p) ? 'Entregado · debe' : PILL_TXT[p.estado] || p.estado || '—')}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div>${!regalo && p.total > 0 ? bsDePedido(p) : ''}</div></div>
         <ul class="lista-items">${juntarIguales(p.items).map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
+        ${(p.estado === 'Pedido' || p.estado === 'Pagado') && ltHechas ? (() => { const pr = prodsDe(p); if (!pr.length) return ''; const f = pr.filter(x => !ltHechas.has(x.id));
+          return `<div class="imp-chips"><span class="imp-lab">${f.length ? '🖨️ Falta imprimir ' + f.length : '✓ Impreso'}</span>${pr.map(x => `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}">${ltHechas.has(x.id) ? '✓' : '○'} ${esc(x.nombre)}${x.de > 1 ? ' ' + (x.j + 1) : ''}</button>`).join('')}</div>`; })() : ''}
         ${p.diseno ? detalleWeb(p.diseno, p.items, p.estado === 'Pedido' || p.estado === 'Pagado' ? p.numero : null) : ''}
         ${p.nota ? `<p class="chico" style="margin:4px 0 8px">📝 ${esc(p.nota)}</p>` : ''}
         ${cajaAbonos(p)}
