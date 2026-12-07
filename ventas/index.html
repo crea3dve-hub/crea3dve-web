@@ -919,7 +919,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207163000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207164000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3042,7 +3042,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       const porEntregar = p.estado === 'Pedido' || p.estado === 'Pagado';
       if (porEntregar && !detAbierto.has(p.numero) && todoListo(p)) return `<div class="card listo">
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}</div></div>
-        <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : PILL_TXT[p.estado] || p.estado)}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div></div></div>
+        <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : PILL_TXT[p.estado] || p.estado)}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div>${!regalo && datos.tasa && p.total > 0 ? `<div class="chico" style="font-weight:600" title="A tasa BCV de hoy (${datos.tasa.valor.toLocaleString('es-VE', { maximumFractionDigits: 2 })})">${fmtBs(p.total * datos.tasa.valor)}</div>` : ''}</div></div>
         <div class="listo-fila">${bloquesDe(p.diseno).map(b => { const base = /🧱 Base:\s*(?:\S+\s+)?\*([^*]+)\*/.exec(b); const ts = [...b.matchAll(/^\s*\d+\.\s*\*([^*]+)\*\s*→\s*tecla\s*(?:\S+\s+)?\*([^*]+)\*\s*·\s*letra\s*(?:\S+\s+)?\*([^*]+)\*/gm)];
           return ts.length ? `<div class="teclas" style="background:${fondoBase(base && base[1], /🧱 Base:[^\n]*acanal/i.test(b))}">${ts.map(m => { const ch = SIMBOLO[m[1].trim().toLowerCase()] || m[1].trim(); return `<span class="tecla" style="background:${hexDe(m[2])};color:${hexDe(m[3])}">${capDe(ch, hexDe(m[3]), 20)}</span>`; }).join('')}</div>` : ''; }).join('')}
           <button type="button" class="btn-listo" data-det="${esc(p.numero)}">✓ Listo para entregar · ver detalle</button></div>
@@ -3052,7 +3052,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       </div>`;
       return `<div class="card">${detAbierto.has(p.numero) && todoListo(p) ? `<button type="button" class="btn-listo" data-det="${esc(p.numero)}" style="float:right;margin-left:8px">Resumir ▲</button>` : ''}
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div></div>
-        <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? (debe(p) ? 'Entregado · ' : '') + 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : debe(p) ? 'Entregado · debe' : PILL_TXT[p.estado] || p.estado || '—')}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div></div></div>
+        <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? (debe(p) ? 'Entregado · ' : '') + 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : debe(p) ? 'Entregado · debe' : PILL_TXT[p.estado] || p.estado || '—')}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div>${!regalo && datos.tasa && p.total > 0 ? `<div class="chico" style="font-weight:600" title="A tasa BCV de hoy (${datos.tasa.valor.toLocaleString('es-VE', { maximumFractionDigits: 2 })})">${fmtBs(p.total * datos.tasa.valor)}</div>` : ''}</div></div>
         <ul class="lista-items">${juntarIguales(p.items).map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
         ${p.diseno ? detalleWeb(p.diseno, p.items, p.estado === 'Pedido' || p.estado === 'Pagado' ? p.numero : null) : ''}
         ${p.nota ? `<p class="chico" style="margin:4px 0 8px">📝 ${esc(p.nota)}</p>` : ''}
