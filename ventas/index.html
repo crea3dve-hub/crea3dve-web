@@ -494,6 +494,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
 .btn-vermas{display:block;width:100%;margin:6px 0 4px;padding:10px;border:1.5px dashed #BFD8AE;border-radius:12px;background:#F4FAEF;color:#2F7D12;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .lt-alerta{display:block;width:100%;text-align:left;margin-top:10px;padding:10px 12px;border:1.5px solid #F0C9A8;border-radius:12px;background:#FCEEE2;color:#8A3E12;font:inherit;font-size:14px;cursor:pointer}
 .lt-prod .cap{background:#EEF0EB;color:#141712;font-size:22px}
+#lotes .lt-prod + .lt-ncant input,.imp-chips .lt-ncant input{width:64px;padding:2px 4px;text-align:center}
+.imp-chips .lt-ncant{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
@@ -921,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207170500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261207171500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2636,7 +2638,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     p.items.forEach(i => { if (NO_IMPRIME.test(i.producto) || esIncluido(i) || !(i.cantidad > 0)) return;
       const k = sinAcento(nombreCorto(i.producto)).replace(/[^a-z0-9]+/g, '').slice(0, 20) || 'prod';
       (por[k] = por[k] || { nombre: nombreCorto(i.producto), n: 0, k }).n += i.cantidad; });
-    Object.values(por).forEach(x => { for (let j = 0; j < Math.min(x.n, 60); j++) out.push({ id: p.numero + '-prod-' + x.k + '-' + j, nombre: x.nombre, v: p.numero, pal: (p.cliente || '').split(' ')[0], n: 1, j, de: x.n }); });
+    // una pieza por producto y pedido, con su cantidad (ej. 1500 soportes): se escribe a mano cuántos hay listos
+    Object.values(por).forEach(x => out.push({ id: p.numero + '-prod-' + x.k, nombre: x.nombre, v: p.numero, pal: (p.cliente || '').split(' ')[0], n: x.n }));
     return out;
   }
   function datosLotes() {
@@ -2674,7 +2677,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     if (!ltFuera) aplicarLote(datos.lote);
     const { peds, teclas, sinDiseno, bases, charms, prods } = datosLotes();
     const charmsAct = charms.filter(x => !ltFuera.has(x.v)), prodsAct = prods.filter(x => !ltFuera.has(x.v));
-    const prodsFaltan = prodsAct.filter(x => !ltHechas.has(x.id)).length;
+    const prodsFaltan = prodsAct.reduce((a, x) => a + x.n - hechoN(x), 0);
     // charms agrupados por modelo, y dentro por color
     const gc = {};
     charmsAct.forEach(x => { const c = x.color || (x.tipo === 'pers' ? 'el que pidió cada cliente' : 'como en el diseño'); ((gc[x.modelo] = gc[x.modelo] || {})[c] = gc[x.modelo][c] || []).push(x); });
@@ -2719,7 +2722,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <button type="button" data-lt-vista="charms" aria-pressed="${ltVista === 'charms'}">✨ Charms · ${charmsAct.reduce((a, t) => a + t.n - hechoN(t), 0)}</button>
         <button type="button" data-lt-vista="productos" aria-pressed="${ltVista === 'productos'}">🖨️ Productos · ${prodsFaltan}</button>
       </div>
-      ${prodsFaltan && ltVista !== 'productos' && ltVista !== 'pedidos' ? `<button type="button" class="lt-alerta" data-lt-vista="productos">🖨️ También faltan <b>${prodsFaltan} ${prodsFaltan === 1 ? 'producto' : 'productos'}</b> por imprimir (${esc([...new Set(prodsAct.filter(x => !ltHechas.has(x.id)).map(x => x.nombre))].join(', '))}) ›</button>` : ''}
+      ${prodsFaltan && ltVista !== 'productos' && ltVista !== 'pedidos' ? `<button type="button" class="lt-alerta" data-lt-vista="productos">🖨️ También faltan <b>${prodsFaltan} ${prodsFaltan === 1 ? 'producto' : 'productos'}</b> por imprimir (${esc([...new Set(prodsAct.filter(x => hechoN(x) < x.n).map(x => x.nombre))].join(', '))}) ›</button>` : ''}
       <button type="button" class="btn chico" data-lt-ocultar style="margin-top:10px">${ltOcultar ? '👁 Mostrar también las que ya imprimí' : '🙈 Esconder las que ya imprimí'}</button>
       ${ltVista === 'letras' ? pintarPorLetra(activas, vis, fondo) : ltVista === 'placas' ? pintarPlacas(activas, basesAct, charmsAct) : ltVista === 'pedidos' ? (pedsPend.map(x => verPedidoLote(x.v, teclas, bases, charms, true)).join('') || '<p class="vacio">Todos los pedidos están impresos. 🎉</p>') : ltVista === 'productos' ? pintarProductosLote(prodsAct, vis) : ltVista === 'charms' ? (Object.keys(gc).sort((a, b) => (a === 'Charm personalizado') - (b === 'Charm personalizado') || cuentaB(gc[b]) - cuentaB(gc[a]) || a.localeCompare(b)).filter(mo => hayVis(gc[mo])).map(mo => `<section class="lt-grupo">
         <div class="lt-gcab"><div><b>${esc(mo)}</b><span class="chico">${faltanDe(gc[mo])} por imprimir · ${cuentaB(gc[mo])} en total</span></div></div>
@@ -2815,13 +2818,15 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         l = l.replace(/\*/g, '').replace(/\s*—\s*\$[\d.,]+/, '').replace(/\(sujeto a disponibilidad\)/, '').trim();
         return `<p${titulo ? ' class="t"' : ''}${tecla ? ' style="padding-left:10px"' : ''}>${esc(l)}</p>`; }).join('');
   }
-  const chipProd = (x, resalta, corto) => `<button type="button" class="lt-k lt-prod${resalta ? ' resalta' : ''}" data-lt-k="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}" aria-label="${esc(x.nombre)}${x.de > 1 ? ' ' + (x.j + 1) + ' de ' + x.de : ''}">
-          <span class="cap">${ltHechas.has(x.id) ? '✓' : '🖨️'}</span><small>${corto ? (x.de > 1 ? (x.j + 1) + ' de ' + x.de : '') : esc(x.nombre) + (x.de > 1 ? ' · ' + (x.j + 1) + '/' + x.de : '')}</small></button>`;
+  const chipProd = (x, resalta, corto) => { const lista = hechoN(x) >= x.n;
+    return `<button type="button" class="lt-k lt-prod${resalta ? ' resalta' : ''}" data-lt-k="${esc(x.id)}" aria-pressed="${lista}" aria-label="${esc(x.nombre)} ×${x.n}">
+          <span class="cap">${lista ? '✓' : '🖨️'}${x.n > 1 ? `<span class="x">×${x.n}</span>` : ''}</span><small>${corto ? '' : esc(x.nombre)}</small></button>${pasoN(x)}`; };
   function pintarProductosLote(prodsAct, vis) {
     const g = {}; prodsAct.forEach(x => (g[x.nombre] = g[x.nombre] || []).push(x));
+    const vis0 = vis; vis = x => vis0(x) && !(ltOcultar && hechoN(x) >= x.n && !ltRecien.has(x.id));
     return Object.keys(g).sort((a, b) => g[b].length - g[a].length || a.localeCompare(b)).filter(n => g[n].some(vis)).map(n => `<section class="lt-grupo">
-        <div class="lt-gcab"><div><b>${esc(n)}</b><span class="chico">${g[n].filter(x => !ltHechas.has(x.id)).length} por imprimir · ${g[n].length} en total</span></div></div>
-        <div class="lt-keys">${g[n].filter(vis).map(x => `<div class="lt-k" aria-pressed="${ltHechas.has(x.id)}">${chipProd(x, false, true)}<button type="button" class="ver-b" data-lt-ir="${esc(x.v)}" data-lt-res="${esc(x.id)}" aria-label="Ver el pedido"><small>${esc(x.pal)} · ${esc(x.v)} ›</small></button></div>`).join('')}</div>
+        <div class="lt-gcab"><div><b>${esc(n)}</b><span class="chico">${g[n].reduce((a, x) => a + x.n - hechoN(x), 0)} por imprimir · ${g[n].reduce((a, x) => a + x.n, 0)} en total</span></div></div>
+        <div class="lt-keys">${g[n].filter(vis).map(x => `<div class="lt-k" aria-pressed="${hechoN(x) >= x.n}">${chipProd(x, false, true)}<button type="button" class="ver-b" data-lt-ir="${esc(x.v)}" data-lt-res="${esc(x.id)}" aria-label="Ver el pedido"><small>${esc(x.pal)} · ${esc(x.v)} ›</small></button></div>`).join('')}</div>
       </section>`).join('') || '<p class="vacio">No hay productos por imprimir. 🎉</p>';
   }
   function verPedidoLote(v, teclas, bases, charms, enLista) {
@@ -3019,6 +3024,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     $('#lotes').scrollTop = y;
     const p2 = $('#ltPanel'); if (p2) { p2.dataset.v = ltVer; if (mismo && !irDirecto) p2.scrollTop = py; else { const r = p2.querySelector('.resalta'); p2.scrollTop = r ? Math.max(0, r.getBoundingClientRect().top - p2.getBoundingClientRect().top + p2.scrollTop - 100) : 0; } }
   }
+  $('#listaPedidos').addEventListener('change', e => {
+    const c = e.target.dataset && e.target.dataset.impCant; if (!c) return;
+    const i = c.lastIndexOf(':'), id = c.slice(0, i), n = +c.slice(i + 1);
+    ponerCant(id, Math.max(0, Math.min(n, Math.round(+e.target.value || 0))), n); pintarPedidos();
+  });
   $('#lotes').addEventListener('change', e => {
     if (e.target.dataset.ltCant) { const items = e.target.dataset.ltCant.split(',').map(t => { const i = t.lastIndexOf(':'); return { id: t.slice(0, i), n: +t.slice(i + 1) }; });
       const tot = items.reduce((a, x) => a + x.n, 0); marcarCantidad(items, Math.max(0, Math.min(tot, Math.round(+e.target.value || 0)))); setTimeout(repintarLotes, 0); return; }
@@ -3090,8 +3100,9 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div></div>
         <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? (debe(p) ? 'Entregado · ' : '') + 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : debe(p) ? 'Entregado · debe' : PILL_TXT[p.estado] || p.estado || '—')}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div>${!regalo && p.total > 0 ? bsDePedido(p) : ''}</div></div>
         <ul class="lista-items">${juntarIguales(p.items).map(i => `<li>${i.cantidad} × ${esc(i.producto)}</li>`).join('')}</ul>
-        ${(p.estado === 'Pedido' || p.estado === 'Pagado') && ltHechas ? (() => { const pr = prodsDe(p); if (!pr.length) return ''; const f = pr.filter(x => !ltHechas.has(x.id));
-          return `<div class="imp-chips"><span class="imp-lab">${f.length ? '🖨️ Falta imprimir ' + f.length : '✓ Impreso'}</span>${pr.map(x => `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${ltHechas.has(x.id)}">${ltHechas.has(x.id) ? '✓' : '○'} ${esc(x.nombre)}${x.de > 1 ? ' ' + (x.j + 1) : ''}</button>`).join('')}</div>`; })() : ''}
+        ${(p.estado === 'Pedido' || p.estado === 'Pagado') && ltHechas ? (() => { const pr = prodsDe(p); if (!pr.length) return ''; const f = pr.reduce((a, x) => a + x.n - hechoN(x), 0);
+          return `<div class="imp-chips"><span class="imp-lab">${f ? '🖨️ Falta imprimir ' + f : '✓ Impreso'}</span>${pr.map(x => { const ok = hechoN(x) >= x.n;
+            return `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${ok}">${ok ? '✓' : '○'} ${esc(x.nombre)}${x.n > 1 ? ' ×' + x.n : ''}</button>${x.n > 1 ? `<label class="lt-ncant" title="¿Cuántos de ${x.n} ya están listos?"><input type="number" min="0" max="${x.n}" value="${hechoN(x)}" inputmode="numeric" data-imp-cant="${esc(x.id + ':' + x.n)}" aria-label="Cuántos listos de ${x.n}">/${x.n} listos</label>` : ''}`; }).join('')}</div>`; })() : ''}
         ${p.diseno ? detalleWeb(p.diseno, p.items, p.estado === 'Pedido' || p.estado === 'Pagado' ? p.numero : null) : ''}
         ${p.nota ? `<p class="chico" style="margin:4px 0 8px">📝 ${esc(p.nota)}</p>` : ''}
         ${cajaAbonos(p)}
