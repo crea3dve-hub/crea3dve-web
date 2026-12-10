@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261207171500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261210184500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -1013,8 +1013,12 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       if (s.estado) v.estado = s.estado; if (s.metodo) v.metodo = s.metodo;
     });
   }
+  // si Google no contesta en 40 s, se corta y se reintenta solo (la hoja no lo guarda dos veces: cada envío lleva su id)
   async function enviar(cuerpo) {
-    const r = await fetch(api, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, cuerpo)) });
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 40000);
+    let r;
+    try { r = await fetch(api, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, cuerpo)), signal: ctl.signal }); }
+    finally { clearTimeout(tm); }
     const j = await leerRespuesta(r);
     if (!j.ok) { const e = new Error(j.error || 'Error'); e.delServidor = true; throw e; }
     return j;
@@ -1069,6 +1073,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       document.body.classList.remove('cargando');
     }
   }
+  let reintentoT = null;
   async function vaciarCola() {
     if (!cola.length || enviandoCola) return;
     enviandoCola = true; pintarCola();
@@ -1082,7 +1087,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           cola = cola.filter(x => x.id !== c.id); guardarCola();
         } catch (e) {
           if (e.delServidor) { cola = cola.filter(x => x.id !== c.id); guardarCola(); avisar('No se pudo guardar: ' + e.message, true); }
-          else { if (e.puente) avisar(e.message, true); break; }   // sin señal o puente con error: se reintenta luego
+          else { if (e.puente) avisar(e.message, true); else if (e.name === 'AbortError') avisar('Google está tardando: lo vuelvo a intentar solo en un momento', true);
+            clearTimeout(reintentoT); reintentoT = setTimeout(vaciarCola, 15000); break; }   // sin señal o puente con error: se reintenta luego
         }
       }
     } finally {
