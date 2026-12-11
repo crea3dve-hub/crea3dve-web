@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261210184500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261210204500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -976,13 +976,20 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // ¿Trae todo lo que la página necesita? (una confirmación rápida del puente no trae los datos)
   function completos(d) { return !!(d && Array.isArray(d.ventas) && Array.isArray(d.productos) && d.listas && d.resumen); }
   // Si la copia rápida de Google viene dañada o tarda, se pide directo a la hoja
-  async function pedirDatos(fresco) {
+  // Una sola lectura a la vez: si ya hay una en camino, se espera esa (antes se pedían varias a la vez y Google se trababa)
+  let leyendoProm = null;
+  function pedirDatos(fresco) {
+    if (leyendoProm) return leyendoProm;
+    leyendoProm = pedirDatos0(fresco).finally(() => { leyendoProm = null; });
+    return leyendoProm;
+  }
+  async function pedirDatos0(fresco) {
     if (fresco) return pedirDatos1(true);
     try { return await pedirDatos1(false); }
-    catch (e) { if (e.message === 'Clave incorrecta') throw e; return pedirDatos1(true); }
+    catch (e) { if (e.message === 'Clave incorrecta' || e.name === 'AbortError') throw e; return pedirDatos1(true); }
   }
   async function pedirDatos1(fresco) {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), fresco ? 60000 : 15000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 240000);
     try { return await pedirDatos2(fresco, ctl.signal); } finally { clearTimeout(tm); }
   }
   async function pedirDatos2(fresco, signal) {
@@ -1013,9 +1020,9 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       if (s.estado) v.estado = s.estado; if (s.metodo) v.metodo = s.metodo;
     });
   }
-  // si Google no contesta en 40 s, se corta y se reintenta solo (la hoja no lo guarda dos veces: cada envío lleva su id)
+  // si Google no contesta en 5 min, se corta y se reintenta solo (la hoja no lo guarda dos veces: cada envío lleva su id)
   async function enviar(cuerpo) {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 40000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 300000);
     let r;
     try { r = await fetch(api, { method: 'POST', body: JSON.stringify(Object.assign({ pin }, cuerpo)), signal: ctl.signal }); }
     finally { clearTimeout(tm); }
