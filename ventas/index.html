@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261210204500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261210205000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3167,14 +3167,21 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     const extras = [cli.cedula && 'C.I./RIF: ' + cli.cedula, cli.telefono && 'Tel: ' + cli.telefono].filter(Boolean);
     const sinPagar = (p.estado === 'Pedido' || debe(p)) && !regalo;
     if (sinPagar && faltanDatosPago()) return;
-    const lineasPago = sinPagar ? datosPago().split('\n').map(l => l.trim()).filter(Boolean) : [];
-    const W = 1080, filaH = 74, H = (sinPagar ? 750 : 830) + items.length * filaH + (datos.tasa ? 60 : 0) + extras.length * 45 + (sinPagar ? 170 + lineasPago.length * 44 : 0) + (sinPagar && abonado(p) ? 110 : 0);
+    const ff = 'Figtree, system-ui, sans-serif';
+    // textos largos: en vez de cortarlos con "…", siguen en la línea de abajo para que el cliente lea todo
+    const med = document.createElement('canvas').getContext('2d');
+    const partir = (t, max, font) => { med.font = font; const out = []; let l = '';
+      String(t).split(' ').forEach(w => { const p = l ? l + ' ' + w : w; if (med.measureText(p).width <= max || !l) l = p; else { out.push(l); l = w; } });
+      if (l) out.push(l); return out.length ? out : ['']; };
+    const W = 1080, filaH = 74, renglon = 38;
+    const lineasPago = sinPagar ? datosPago().split('\n').map(l => l.trim()).filter(Boolean).flatMap(l => partir(l, W - 200, '500 28px ' + ff)) : [];
+    const extrasL = extras.flatMap(e => partir(e, W - 128, '400 30px ' + ff));
+    const nomL = items.map(i => partir(nombreCorto(i.producto), 560, '600 30px ' + ff));
+    const H = (sinPagar ? 750 : 830) + items.length * filaH + nomL.reduce((a, l) => a + (l.length - 1) * renglon, 0) + (datos.tasa ? 60 : 0) + extrasL.length * 45 + (sinPagar ? 170 + lineasPago.length * 44 : 0) + (sinPagar && abonado(p) ? 110 : 0);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
     const verde = '#53AB2A', tinta = '#141712', gris = '#5E6659', linea = '#DDE3D6';
     const txt = (t, px, py, font, color, align) => { x.font = font; x.fillStyle = color; x.textAlign = align || 'left'; x.fillText(t, px, py); };
-    const cortar = (t, max, font) => { x.font = font; if (x.measureText(t).width <= max) return t; while (t.length && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
-    const ff = 'Figtree, system-ui, sans-serif';
     x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H);
     x.fillStyle = '#000000'; x.fillRect(0, 0, W, 150);
     const logo = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = '/img/logo-oscuro.png'; });
@@ -3187,17 +3194,16 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     txt('Cliente: ' + (p.cliente || '—'), 64, 330, '400 30px ' + ff, gris);
     if (p.metodo) txt('Pago: ' + p.metodo, W - 64, 285, '400 30px ' + ff, gris, 'right');
     let y = 400;
-    extras.forEach((t, k) => txt(cortar(t, W - 128, '400 30px ' + ff), 64, 375 + k * 45, '400 30px ' + ff, gris));
-    y += extras.length * 45;
+    extrasL.forEach((t, k) => txt(t, 64, 375 + k * 45, '400 30px ' + ff, gris));
+    y += extrasL.length * 45;
     x.fillStyle = linea; x.fillRect(64, y, W - 128, 2); y += 50;
     txt('PRODUCTO', 64, y, '700 24px ' + ff, gris); txt('CANT.', 700, y, '700 24px ' + ff, gris, 'right'); txt('TOTAL', W - 64, y, '700 24px ' + ff, gris, 'right');
     y += 20;
-    items.forEach(i => {
+    items.forEach((i, n) => {
       y += filaH - 20;
-      const nom = nombreCorto(i.producto);
-      txt(cortar(nom, 560, '600 30px ' + ff), 64, y, '600 30px ' + ff, tinta);
       txt(String(i.cantidad), 700, y, '400 30px ' + ff, tinta, 'right');
       txt(regalo ? '—' : fmt(i.total), W - 64, y, '600 30px ' + ff, tinta, 'right');
+      nomL[n].forEach((l, k) => { if (k) y += renglon; txt(l, 64, y, '600 30px ' + ff, tinta); });
       y += 20; x.fillStyle = linea; x.fillRect(64, y, W - 128, 1);
     });
     const total = items.reduce((a, i) => a + i.total, 0);
@@ -3226,7 +3232,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       x.fillStyle = '#F2F7EC'; x.fillRect(64, y - 50, W - 128, alto);
       x.fillStyle = verde; x.fillRect(64, y - 50, 8, alto);
       txt('DATOS DE PAGO', 100, y, '800 28px ' + ff, tinta);
-      lineasPago.forEach((l, k) => txt(cortar(l, W - 200, '500 28px ' + ff), 100, y + 46 + k * 44, '500 28px ' + ff, tinta));
+      lineasPago.forEach((l, k) => txt(l, 100, y + 46 + k * 44, '500 28px ' + ff, tinta));
     }
     txt(regalo ? '¡Hecho con cariño para ti!' : sinPagar ? '¡Gracias por tu pedido!' : '¡Gracias por tu compra!', W / 2, H - 90, '700 32px ' + ff, tinta, 'center');
     txt('crea3dve.com · WhatsApp 0424-2674222', W / 2, H - 45, '400 26px ' + ff, gris, 'center');
