@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261210205000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261210205500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3176,7 +3176,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     const W = 1080, filaH = 74, renglon = 38;
     const lineasPago = sinPagar ? datosPago().split('\n').map(l => l.trim()).filter(Boolean).flatMap(l => partir(l, W - 200, '500 28px ' + ff)) : [];
     const extrasL = extras.flatMap(e => partir(e, W - 128, '400 30px ' + ff));
-    const nomL = items.map(i => partir(nombreCorto(i.producto), 560, '600 30px ' + ff));
+    const nomL = items.map(i => partir(nombreCorto(i.producto), 440, '600 30px ' + ff));
     const H = (sinPagar ? 750 : 830) + items.length * filaH + nomL.reduce((a, l) => a + (l.length - 1) * renglon, 0) + (datos.tasa ? 60 : 0) + extrasL.length * 45 + (sinPagar ? 170 + lineasPago.length * 44 : 0) + (sinPagar && abonado(p) ? 110 : 0);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
@@ -3197,11 +3197,13 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     extrasL.forEach((t, k) => txt(t, 64, 375 + k * 45, '400 30px ' + ff, gris));
     y += extrasL.length * 45;
     x.fillStyle = linea; x.fillRect(64, y, W - 128, 2); y += 50;
-    txt('PRODUCTO', 64, y, '700 24px ' + ff, gris); txt('CANT.', 700, y, '700 24px ' + ff, gris, 'right'); txt('TOTAL', W - 64, y, '700 24px ' + ff, gris, 'right');
+    txt('PRODUCTO', 64, y, '700 24px ' + ff, gris); txt('CANT.', 610, y, '700 24px ' + ff, gris, 'right');
+    if (!regalo) txt('PRECIO C/U', 810, y, '700 24px ' + ff, gris, 'right'); txt('TOTAL', W - 64, y, '700 24px ' + ff, gris, 'right');
     y += 20;
     items.forEach((i, n) => {
       y += filaH - 20;
-      txt(String(i.cantidad), 700, y, '400 30px ' + ff, tinta, 'right');
+      txt(String(i.cantidad), 610, y, '400 30px ' + ff, tinta, 'right');
+      if (!regalo) txt(fmt(i.cantidad ? i.total / i.cantidad : i.precio), 810, y, '400 30px ' + ff, tinta, 'right');
       txt(regalo ? '—' : fmt(i.total), W - 64, y, '600 30px ' + ff, tinta, 'right');
       nomL[n].forEach((l, k) => { if (k) y += renglon; txt(l, 64, y, '600 30px ' + ff, tinta); });
       y += 20; x.fillStyle = linea; x.fillRect(64, y, W - 128, 1);
