@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261210205500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261212220500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -978,6 +978,13 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // Si la copia rápida de Google viene dañada o tarda, se pide directo a la hoja
   // Una sola lectura a la vez: si ya hay una en camino, se espera esa (antes se pedían varias a la vez y Google se trababa)
   let leyendoProm = null;
+  const porMarcar = new Set();
+  function marcarPendientes() {
+    if (!porMarcar.size || !ltHechas) return;
+    const ids = [...porMarcar]; porMarcar.clear();
+    ids.forEach(id => { if (!ltHechas.has(id)) { ltHechas.add(id); ltCambio('hechas', id, true); } });
+    setTimeout(pintarPedidos, 0);
+  }
   function pedirDatos(fresco) {
     if (leyendoProm) return leyendoProm;
     leyendoProm = pedirDatos0(fresco).finally(() => { leyendoProm = null; });
@@ -2358,6 +2365,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         const otras = lineas.map(l => l.trim()).filter(l => /^(🔗|⛓|🔑|🎀)/.test(l) && !/crea3dve\.com/.test(l)).map(sinAst);
         // si es un pedido por entregar: las teclas ya impresas salen clarito y se dice cuántas faltan
         const hecha = i => numero && ltHechas && ltHechas.has(numero + '-' + n + '-' + i);
+        // si ya marcaste "teclas puestas en la base", las teclas y la base ya están impresas: se marcan solas
+        if (numero && ltHechas && ltHechas.has(numero + '-' + n + '-a0')) {
+          teclas.forEach((m, i) => { const id = numero + '-' + n + '-' + i; if (!ltHechas.has(id)) porMarcar.add(id); });
+          if (base && !ltHechas.has(numero + '-' + n + '-base')) porMarcar.add(numero + '-' + n + '-base');
+        }
         const faltan = numero ? teclas.reduce((a, m, i) => a + copias - hN(numero + '-' + n + '-' + i), 0) : 0;
         const baseLista = numero && ltHechas && ltHechas.has(numero + '-' + n + '-base');
         const chs = numero ? charmsDeBloque(b, numero, n, '') : [], chFalta = chs.reduce((a, x) => a + copias - hN(x.id), 0);
@@ -3075,6 +3087,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
 
   const sinAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function pintarPedidos() {
+    setTimeout(marcarPendientes, 0);   // teclas de clickers ya armados: se marcan como impresas
     if ($('#lotes').hidden) aplicarLote(datos.lote);
     pintarEnviar();
     pintarWeb();
