@@ -305,6 +305,8 @@ nav.tabs button:hover{color:var(--ink)}
   display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:16px;padding:12px 16px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
 .barra-total b{font-size:20px}
 .barra-total[hidden]{display:none}
+.aviso-junta{background:color-mix(in srgb, #F2C94C 22%, transparent);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.5}
+.aviso-junta .btn{margin-top:6px}
 .grupo-clicker{border:1px solid var(--line);border-radius:14px;padding:4px 12px 2px;margin:8px 0}
 .grupo-clicker.activo{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent)}
 .q-in{width:58px;text-align:center;font-weight:800;padding:6px 4px;margin-right:4px;font-size:16px}
@@ -923,7 +925,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261221120500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261221143500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2394,6 +2396,44 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       return `<div class="web-det">${filaListos}${html}<details><summary>Ver el mensaje completo</summary><div class="web-txt">${esc(sinAst(texto))}</div></details></div>`;
     } catch (e) { return `<div class="web-txt">${esc(sinAst(texto))}</div>`; }
   }
+// Junta dos pedidos de clickers de la web en uno solo (mismo cliente que mandó dos pedidos aparte)
+  function juntarPedidosWeb(t1, t2, items1, items2) {
+    const ENTREGA = /^(📦|🛵|📍)/u, COLA = /^(📦|🛵|📍|💰|📸)/u;
+    const partir = t => {
+      t = String(t || ''); const lin = t.split('\n');
+      const nombre = lin.find(l => /^👤/u.test(l)) || '';
+      const entrega = lin.filter(l => ENTREGA.test(l));
+      let bloques;
+      if (/━━━ Clicker \d+ ━━━/.test(t)) {
+        bloques = t.split(/\*?━━━ Clicker \d+ ━━━\*?/).slice(1).map(b => b.split('\n'));
+        const ult = bloques[bloques.length - 1], k = ult.findIndex(l => COLA.test(l));
+        if (k >= 0) bloques[bloques.length - 1] = ult.slice(0, k);
+      } else {
+        let ini = lin.findIndex(l => /^🔤/u.test(l)); if (ini < 0) ini = lin.indexOf(nombre) + 1;
+        let fin = lin.findIndex((l, i) => i > ini && COLA.test(l)); if (fin < 0) fin = lin.length;
+        const b = lin.slice(ini, fin).filter(l => !/^🔗/u.test(l));
+        const link = lin.find(l => /^🔗/u.test(l));
+        if (link) b.push(link.replace(/^🔗\s*Mi diseño en 3D:/u, '🔗 Diseño en 3D:'));
+        bloques = [b];
+      }
+      return { nombre, entrega, bloques: bloques.map(b => b.join('\n').trim()).filter(Boolean) };
+    };
+    const a = partir(t1), b = partir(t2);
+    // si uno de los dos es con delivery, el pedido junto va con delivery (se cobra una sola vez)
+    const esDel = i => /^Delivery/.test(i.producto), todos = (items1 || []).concat(items2 || []);
+    const items = todos.filter(i => !esDel(i)).concat(todos.filter(esDel).slice(0, 1));
+    const total = Math.round(items.reduce((s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio) || 0), 0) * 100) / 100;
+    const bloques = a.bloques.concat(b.bloques), tieneDel = x => x.entrega.some(l => /^🛵/u.test(l)), entrega = tieneDel(a) ? a.entrega : tieneDel(b) ? b.entrega : (a.entrega.length ? a.entrega : b.entrega);
+    const money = '$' + total.toFixed(2).replace('.', ',');
+    const texto = `✨ ¡Hola Crea3d! Quiero estos ${bloques.length} clickers ✨\n\n${a.nombre || b.nombre}\n\n` +
+      bloques.map((x, i) => `*━━━ Clicker ${i + 1} ━━━*\n${x}`).join('\n\n') +
+      (entrega.length ? '\n\n' + entrega.join('\n') : '') + `\n\n💰 *Total: ${money}* (tasa BCV)`;
+    return { texto, items, total };
+  }
+  // mismo cliente (por teléfono) con otro pedido de clickers sin revisar: se ofrece juntarlos
+  const telClave = t => { let d = String(t || '').replace(/\D/g, ''); return d.length >= 7 ? d.slice(-10) : ''; };
+  const otroDelMismo = w => (w.tipo || 'Clicker') === 'Clicker' && telClave(w.telefono)
+    ? (datos.pedidosWeb || []).filter(x => x.fila !== w.fila && (x.tipo || 'Clicker') === 'Clicker' && telClave(x.telefono) === telClave(w.telefono)) : [];
   let webAbierto = null;
   // link para escribirle al cliente de la web (0414-1234567 → 584141234567)
   function waCliente(w) {
@@ -2422,7 +2462,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           <div class="copias"><button type="button" class="btn chico" data-cop="-1" aria-label="Uno menos">−</button><input data-wk="copias" type="number" inputmode="numeric" min="1" max="500" value="1" aria-label="Cantidad de iguales"><button type="button" class="btn chico" data-cop="1" aria-label="Uno más">+</button>
             <span class="chico" data-cop-total>Total: <b>${fmt(w.total)}</b></span></div>
           <div class="acciones" style="margin-top:10px"><button class="btn chico primario" data-w-ok>Crear pedido</button><button class="btn chico" data-w-x>Cancelar</button></div>`
-        : `<div class="acciones"><button class="btn chico primario" data-w-pasar>Pasar a pedido</button><button class="btn chico peligro" data-w-del>Descartar</button></div>`}
+        : `${otroDelMismo(w).map(o => `<div class="aviso-junta">⚠️ Esta persona mandó otro pedido aparte: <b>${esc(o.palabras || 'otro pedido')}</b> (${o.total ? fmt(o.total) : 'por cotizar'}). <button class="btn chico" data-w-junta="${o.fila}">🔗 Juntar en un solo pedido</button></div>`).join('')}<div class="acciones"><button class="btn chico primario" data-w-pasar>Pasar a pedido</button><button class="btn chico peligro" data-w-del>Descartar</button></div>`}
       </div>`).join('') + '<h3>Mis pedidos</h3>' : '';
   }
   // cuántos clickers iguales: actualiza el total al momento
@@ -2441,6 +2481,17 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     const card = e.target.closest('[data-w]'); if (!card) return;
     const fila = +card.dataset.w, w = (datos.pedidosWeb || []).find(x => x.fila === fila); if (!w) return;
     if (e.target.closest('[data-w-pasar]')) { webAbierto = fila; pintarWeb(); return; }
+    const jb = e.target.closest('[data-w-junta]');
+    if (jb) {
+      const o = (datos.pedidosWeb || []).find(x => x.fila === +jb.dataset.wJunta); if (!o) return;
+      if (!confirm('¿Juntar ' + (w.palabras || 'este pedido') + ' y ' + (o.palabras || 'el otro') + ' en un solo pedido?')) return;
+      const [p, q] = w.fila < o.fila ? [w, o] : [o, w];
+      const m = juntarPedidosWeb(p.texto, q.texto, p.items, q.items);
+      Object.assign(p, { texto: m.texto, items: m.items, total: m.total, palabras: [p.palabras, q.palabras].filter(Boolean).join(', '), nombre: p.nombre || q.nombre, foto: p.foto || q.foto });
+      datos.pedidosWeb = datos.pedidosWeb.filter(x => x.fila !== q.fila);
+      accionFondo({ accion: 'juntarWeb', fila: w.fila, idWeb: w.id, filaOtra: o.fila, idOtra: o.id }, 'Pedidos juntados');
+      pintarWeb(); return;
+    }
     const cop = e.target.closest('[data-cop]');
     if (cop) { const inp = card.querySelector('[data-wk="copias"]'); inp.value = Math.max(1, Math.min(500, copiasDe(card) + +cop.dataset.cop)); pintarCopias(card); return; }
     if (e.target.closest('[data-w-x]')) { webAbierto = null; pintarWeb(); return; }
