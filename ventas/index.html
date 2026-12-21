@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261221120000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261221120500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2067,7 +2067,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     'naranja':'#F27B30','amarillo':'#F8D62A','marrón':'#7B4A2D','verde claro':'#B5D99C','verde':'#3DA857','celeste':'#8FCBF0','azul':'#2A5BC9',
     'morado metalizado':'#7E4FC0','dorado':'#E2C233','mármol':'#E7E6E2',
     'verde grama':'#6DBE45','rosado mate':'#E3A6B6','magenta claro':'#C65AC9','púrpura mate':'#E3B1DD','violeta':'#5B3AA6','morado':'#6A2C6E',
-    'rosa':'#DC3D6A','amarillo mantequilla':'#F2E3A2','azul oscuro':'#1E3550','madera':'#C8B08A','azul celeste':'#7C93DE','lila':'#C2A6F0','azul cielo':'#63DCFF' };
+    'rosa':'#DC3D6A','amarillo mantequilla':'#F2E3A2','azul oscuro':'#1E3550','madera':'#C8B08A','azul celeste':'#7C93DE','lila':'#C2A6F0','azul cielo':'#8ECDE0' };
   // dibujo de las teclas con símbolo (igual que en la página de clickers: huella sola, trébol de 4 sin palito…)
   function symPath(ch, cx, cy, s, fill){
     if(ch==="♥") return `<path fill="${fill}" d="M${cx} ${cy+s*.42} C${cx-s*.62} ${cy+s*.02} ${cx-s*.5} ${cy-s*.5} ${cx-s*.18} ${cy-s*.42} C${cx-s*.05} ${cy-s*.39} ${cx} ${cy-s*.28} ${cx} ${cy-s*.2} C${cx} ${cy-s*.28} ${cx+s*.05} ${cy-s*.39} ${cx+s*.18} ${cy-s*.42} C${cx+s*.5} ${cy-s*.5} ${cx+s*.62} ${cy+s*.02} ${cx} ${cy+s*.42}Z"/>`;
@@ -3348,7 +3348,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // filamentos que se pueden elegir en crea3dve.com/clicker (mismo nombre y color que allá)
   const FILAMENTOS = [['Blanco','#F2F1EC'],['Negro','#242424'],['Gris','#8C8F94'],['Beige','#C6A77E'],['Plateado','#C9CCD1'],['Rojo','#D52A2F'],
     ['Naranja','#F27B30'],['Amarillo','#F8D62A'],['Amarillo mantequilla','#F2E3A2'],['Marrón','#7B4A2D'],['Madera','#C8B08A'],['Verde claro','#B5D99C'],['Verde','#3DA857'],
-    ['Verde grama','#6DBE45'],['Azul cielo','#63DCFF'],['Azul celeste','#7C93DE'],['Azul','#2A5BC9'],['Azul oscuro','#1E3550'],['Lila','#C2A6F0'],['Violeta','#5B3AA6'],['Morado','#6A2C6E'],
+    ['Verde grama','#6DBE45'],['Azul cielo','#8ECDE0'],['Azul celeste','#7C93DE'],['Azul','#2A5BC9'],['Azul oscuro','#1E3550'],['Lila','#C2A6F0'],['Violeta','#5B3AA6'],['Morado','#6A2C6E'],
     ['Púrpura mate','#E3B1DD'],['Magenta claro','#C65AC9'],['Rosado mate','#E3A6B6'],['Rosa','#DC3D6A'],['Dorado','#E2C233'],['Mármol','#E7E6E2']];
   const agotadosDe = () => Array.isArray(datos.agotados) ? datos.agotados : ['Púrpura mate', 'Rosado mate'];
   function pintarColores() {
