@@ -923,7 +923,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261219154000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261221104800';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3887,7 +3887,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     { nombre: 'Cumpleaños 31 niños', tipo: 'Cumpleaños', desde: '14/11/2026', hasta: '14/11/2026', ventas: ['V-0265'], nota: 'Presupuesto PR-0009 · clicker bar en el evento' },
     { nombre: 'Bazar 19 nov', tipo: 'Bazar', desde: '19/11/2026', hasta: '19/11/2026', nota: 'Club Altamira · espacio compartido con tu amiga' },
     { nombre: 'Cumpleaños Ale Carabaño', tipo: 'Cumpleaños', desde: '28/11/2026', hasta: '28/11/2026', ventas: ['V-0291'], nota: 'Presupuesto PR-0003, opción A · 65 invitados' },
-    { nombre: 'Bazar 19–21 dic', tipo: 'Bazar', desde: '19/12/2026', hasta: '21/12/2026', nota: '' },
+    { nombre: 'Bazar 18–20 dic', tipo: 'Bazar', desde: '18/12/2026', hasta: '20/12/2026', nota: '' },
   ];
   // "Evento: Zulia · resto de la nota" (puede venir después de "⚠️ POR PAGAR · ")
   function eventoDeNota(n) { const m = /^\s*Evento:\s*([^·]+?)\s*(?:·|$)/.exec(limpiarNotaPP(n)); return m ? m[1].trim() : ''; }
