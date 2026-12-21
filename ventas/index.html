@@ -305,6 +305,8 @@ nav.tabs button:hover{color:var(--ink)}
   display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:16px;padding:12px 16px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
 .barra-total b{font-size:20px}
 .barra-total[hidden]{display:none}
+.pegar-clk{background:var(--soft, #F2F4EE);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
+.pegar-clk textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px}
 .aviso-junta{background:color-mix(in srgb, #F2C94C 22%, transparent);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.5}
 .aviso-junta .btn{margin-top:6px}
 .grupo-clicker{border:1px solid var(--line);border-radius:14px;padding:4px 12px 2px;margin:8px 0}
@@ -925,7 +927,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261221143500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261221150500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -1060,7 +1062,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     vaciarCola();
     return true;
   }
-  const puedeRepintar = () => !editando && !disEdit && !abonoAbierto && !webAbierto && !editProd && !editPC && !compraPC && !editG && !pagarG && !agregandoA &&
+  const puedeRepintar = () => !editando && !disEdit && !pegarClk && !abonoAbierto && !webAbierto && !editProd && !editPC && !compraPC && !editG && !pagarG && !agregandoA &&
     !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
   // Todo se guarda por detrás: se ve al instante, la barrita de abajo dice cuándo quedó en la hoja
   async function accion(cuerpo, okTexto) { return accionFondo(cuerpo, okTexto); }
@@ -1985,6 +1987,62 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   }
   // Agregar a un pedido ya guardado usando la pantalla de Vender (mismo número, cliente, estado y método)
   var agregandoA = null;
+  var pegarClk = null;   // pedido al que se le está pegando un clicker
+  // las marcas de impreso van por número de clicker (V-0506-1-0…): al quitar uno, las de los siguientes se corren
+  function correrMarcas(numero, n) {
+    if (!ltHechas && datos.lote) aplicarLote(datos.lote);
+    if (!ltHechas) return;
+    const re = new RegExp('^' + numero.replace(/[-]/g, '\\-') + '-(\\d+)-(.+)$');
+    [...ltHechas].forEach(id => { const m = re.exec(id); if (!m) return; const k = +m[1];
+      if (k < n) return;
+      ltHechas.delete(id); ltCambio('hechas', id, false);
+      if (k > n) { const nuevo = numero + '-' + (k - 1) + '-' + m[2]; ltHechas.add(nuevo); ltCambio('hechas', nuevo, true); } });
+  }
+  function quitarClicker(numero, n) {
+    const p = datos.ventas.find(v => v.numero === numero); if (!p || !p.diseno) return;
+    const pp = partirPedido(p.diseno), b = pp.bloques[n]; if (!b) return;
+    const r = itemsDeBloque(b), pal = palabraDe(b) || ('clicker ' + (n + 1));
+    // se descuenta de las filas del pedido (de las últimas hacia arriba)
+    const cant = new Map(p.items.map(i => [i, i.cantidad])), noEsta = [];
+    let menos = 0;
+    r.items.forEach(it => { let f = it.cantidad;
+      p.items.slice().reverse().filter(i => i.producto === it.producto).sort((a, c) => ((cant.get(a) === it.cantidad ? 0 : 2) + (a.precio === it.precio ? 0 : 1)) - ((cant.get(c) === it.cantidad ? 0 : 2) + (c.precio === it.precio ? 0 : 1))).forEach(i => {
+        if (!f) return; const t = Math.min(f, cant.get(i)); cant.set(i, cant.get(i) - t); f -= t; menos += t * (i.precio || 0); });
+      if (f) noEsta.push(f + ' × ' + it.producto); });
+    const aviso = (noEsta.length ? '\n\nNo encontré en el pedido: ' + noEsta.join(', ') : '') + (r.dudas.length ? '\n\nEsto no lo pude descontar solo (revísalo): ' + r.dudas.join(' · ') : '');
+    if (!confirm('¿Quitar el clicker ' + pal + ' de ' + numero + '?\nSe descuentan ' + fmt(menos) + '.' + aviso)) return;
+    const cambios = p.items.filter(i => cant.get(i) !== i.cantidad && i.fila).map(i => ({ fila: i.fila, producto: i.producto, cantidad: cant.get(i) }));
+    if (cambios.length) accionFondo({ accion: 'editar', numero, items: cambios }, 'Clicker ' + pal + ' quitado');
+    const resto = pp.bloques.filter((x, k) => k !== n), total = Math.round((p.total - menos) * 100) / 100;
+    const texto = armarPedido(pp.nombre || '👤 Soy *' + (p.cliente || '') + '*', resto, pp.entrega, total);
+    accionFondo({ accion: 'editarDiseno', numero, texto, palabras: resto.map(palabraDe).filter(Boolean).join(', ') }, 'Clicker ' + pal + ' quitado');
+    correrMarcas(numero, n);
+    p.items = p.items.filter(i => cant.get(i) > 0).map(i => cant.get(i) === i.cantidad ? i : Object.assign({}, i, { cantidad: cant.get(i), total: cant.get(i) * (i.precio || 0) }));
+    p.total = total; p.diseno = texto;
+    pintarPedidos();
+  }
+  // lo que trae el mensaje pegado: clickers e items (para la vista previa y para guardar)
+  function leerPegado(txt) {
+    const bl = partirPedido(txt).bloques.filter(b => RE_TECLA.test(b.split('\n').find(l => RE_TECLA.test(l)) || '') || /—\s*\$/.test(b));
+    const items = [], dudas = [];
+    bl.forEach(b => { const r = itemsDeBloque(b); dudas.push(...r.dudas);
+      r.items.forEach(it => { const x = items.find(i => i.producto === it.producto && i.precio === it.precio); if (x) x.cantidad += it.cantidad; else items.push(Object.assign({}, it)); }); });
+    return { bloques: bl, items, dudas, total: items.reduce((a, i) => a + i.cantidad * i.precio, 0) };
+  }
+  function agregarPegado(numero, txt) {
+    const p = datos.ventas.find(v => v.numero === numero); if (!p) return;
+    const r = leerPegado(txt);
+    if (!r.bloques.length) { avisar('No encontré ningún clicker en lo que pegaste. Pega el mensaje completo (con 🔤 Palabra y las teclas).', true); return; }
+    accionFondo({ accion: 'venta', numero, cliente: p.cliente, canal: p.canal, metodo: p.metodo, estado: p.estado, fecha: aISO(p.fecha),
+      items: r.items.map(i => Object.assign({}, i, { precioManual: true })) }, r.bloques.map(palabraDe).join(', ') + ' agregado a ' + numero);
+    const pp = p.diseno ? partirPedido(p.diseno) : { nombre: '', entrega: [], bloques: [] };
+    const todos = pp.bloques.concat(r.bloques), total = Math.round((p.total + r.total) * 100) / 100;
+    const texto = armarPedido(pp.nombre || '👤 Soy *' + (p.cliente || '') + '*', todos, pp.entrega, total);
+    accionFondo({ accion: 'editarDiseno', numero, texto, palabras: todos.map(palabraDe).filter(Boolean).join(', ') }, 'Diseño guardado');
+    p.items = p.items.concat(r.items.map(i => Object.assign({}, i, { total: i.cantidad * i.precio })));
+    p.total = total; p.diseno = texto; pegarClk = null;
+    pintarPedidos();
+  }
   function empezarAgregar(num) {
     const p = datos.ventas.find(v => v.numero === num); if (!p) return;
     agregandoA = num; carrito = []; grupoActual = null; quitarDescuento();
@@ -2375,7 +2433,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
         const piezas = numero ? (base ? [`<button type="button" class="imp-chip" data-imp="${esc(numero + '-' + n + '-base')}" aria-pressed="${!!baseLista}">${baseLista ? '✓' : '○'} 🧱 base ${esc(rc(base[1]))}</button>`] : [])
           .concat(chs.map(x => `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${!!(ltHechas && ltHechas.has(x.id))}">${ltHechas && ltHechas.has(x.id) ? '✓' : '○'} ${charmDibujo(x, 20)} ${esc(charmNombre(x))}</button>`)) : [];
         if (numero && disEdit && disEdit.numero === numero && disEdit.n === n) return `<div class="web-clk">${bloques.length > 1 ? `<div class="tit">Clicker ${n + 1}</div>` : ''}${editorDiseno()}</div>`;
-        const btnDis = numero ? `<button type="button" class="btn chico" data-dis-ed="${esc(numero)}" data-dis-n="${n}" style="width:auto">✏️ Cambiar letras y colores</button>` : '';
+        const btnDis = numero ? `<button type="button" class="btn chico" data-dis-ed="${esc(numero)}" data-dis-n="${n}" style="width:auto">✏️ Cambiar letras y colores</button>` +
+          (bloques.length > 1 ? `<button type="button" class="btn chico peligro" data-clk-quitar="${esc(numero)}" data-clk-n="${n}" style="width:auto">🗑️ Quitar este clicker</button>` : '') : '';
         return `<div class="web-clk">${bloques.length > 1 ? `<div class="tit">Clicker ${n + 1}${numero && detAbierto.has(numero + '-' + n) ? ` <button type="button" class="btn-listo" data-det="${esc(numero + '-' + n)}">Resumir ▲</button>` : ''}</div>` : ''}
           <div class="tira-fila">${tira}${copias > 1 ? `<span class="copias" title="Pidió ${copias} iguales">×${copias}</span>` : ''}${btnDis}</div>
           ${piezas.length ? `<div class="imp-chips"><span class="imp-lab">Imprimir</span>${piezas.join('')}</div>` : ''}
@@ -2396,39 +2455,68 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       return `<div class="web-det">${filaListos}${html}<details><summary>Ver el mensaje completo</summary><div class="web-txt">${esc(sinAst(texto))}</div></details></div>`;
     } catch (e) { return `<div class="web-txt">${esc(sinAst(texto))}</div>`; }
   }
-// Junta dos pedidos de clickers de la web en uno solo (mismo cliente que mandó dos pedidos aparte)
-  function juntarPedidosWeb(t1, t2, items1, items2) {
+  // Partes del mensaje de un pedido: nombre (👤), cada clicker y la entrega (pickup o delivery)
+  function partirPedido(t) {
     const ENTREGA = /^(📦|🛵|📍)/u, COLA = /^(📦|🛵|📍|💰|📸)/u;
-    const partir = t => {
-      t = String(t || ''); const lin = t.split('\n');
-      const nombre = lin.find(l => /^👤/u.test(l)) || '';
-      const entrega = lin.filter(l => ENTREGA.test(l));
-      let bloques;
-      if (/━━━ Clicker \d+ ━━━/.test(t)) {
-        bloques = t.split(/\*?━━━ Clicker \d+ ━━━\*?/).slice(1).map(b => b.split('\n'));
-        const ult = bloques[bloques.length - 1], k = ult.findIndex(l => COLA.test(l));
-        if (k >= 0) bloques[bloques.length - 1] = ult.slice(0, k);
-      } else {
-        let ini = lin.findIndex(l => /^🔤/u.test(l)); if (ini < 0) ini = lin.indexOf(nombre) + 1;
-        let fin = lin.findIndex((l, i) => i > ini && COLA.test(l)); if (fin < 0) fin = lin.length;
-        const b = lin.slice(ini, fin).filter(l => !/^🔗/u.test(l));
-        const link = lin.find(l => /^🔗/u.test(l));
-        if (link) b.push(link.replace(/^🔗\s*Mi diseño en 3D:/u, '🔗 Diseño en 3D:'));
-        bloques = [b];
-      }
-      return { nombre, entrega, bloques: bloques.map(b => b.join('\n').trim()).filter(Boolean) };
-    };
-    const a = partir(t1), b = partir(t2);
-    // si uno de los dos es con delivery, el pedido junto va con delivery (se cobra una sola vez)
+    t = String(t || ''); const lin = t.split('\n');
+    const nombre = lin.find(l => /^👤/u.test(l)) || '';
+    const entrega = lin.filter(l => ENTREGA.test(l));
+    let bloques;
+    if (/━━━ Clicker \d+ ━━━/.test(t)) {
+      bloques = t.split(/\*?━━━ Clicker \d+ ━━━\*?/).slice(1).map(b => b.split('\n'));
+      const ult = bloques[bloques.length - 1], k = ult.findIndex(l => COLA.test(l));
+      if (k >= 0) bloques[bloques.length - 1] = ult.slice(0, k);
+    } else {
+      let ini = lin.findIndex(l => /^🔤/u.test(l)); if (ini < 0) ini = nombre ? lin.indexOf(nombre) + 1 : 0;
+      let fin = lin.findIndex((l, i) => i > ini && COLA.test(l)); if (fin < 0) fin = lin.length;
+      const b = lin.slice(ini, fin).filter(l => !/^🔗/u.test(l));
+      const link = lin.find(l => /^🔗/u.test(l));
+      if (link) b.push(link.replace(/^🔗\s*Mi diseño en 3D:/u, '🔗 Diseño en 3D:'));
+      bloques = [b];
+    }
+    return { nombre, entrega, bloques: bloques.map(b => b.join('\n').trim()).filter(Boolean) };
+  }
+  function armarPedido(nombre, bloques, entrega, total) {
+    const money = '$' + (Math.round(total * 100) / 100).toFixed(2).replace('.', ',');
+    return `✨ ¡Hola Crea3d! Quiero ${bloques.length === 1 ? 'este clicker' : 'estos ' + bloques.length + ' clickers'} ✨\n\n${nombre}\n\n` +
+      bloques.map((x, i) => `*━━━ Clicker ${i + 1} ━━━*\n${x}`).join('\n\n') +
+      (entrega.length ? '\n\n' + entrega.join('\n') : '') + `\n\n💰 *Total: ${money}* (tasa BCV)`;
+  }
+  const palabraDe = b => ((/Palabra:\s*\*([^*]+)\*/.exec(b) || [])[1] || '').trim();
+  // Junta dos pedidos de clickers de la web en uno solo (mismo cliente que mandó dos pedidos aparte)
+  function juntarPedidosWeb(t1, t2, items1, items2) {
+    const a = partirPedido(t1), b = partirPedido(t2);
     const esDel = i => /^Delivery/.test(i.producto), todos = (items1 || []).concat(items2 || []);
     const items = todos.filter(i => !esDel(i)).concat(todos.filter(esDel).slice(0, 1));
     const total = Math.round(items.reduce((s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio) || 0), 0) * 100) / 100;
-    const bloques = a.bloques.concat(b.bloques), tieneDel = x => x.entrega.some(l => /^🛵/u.test(l)), entrega = tieneDel(a) ? a.entrega : tieneDel(b) ? b.entrega : (a.entrega.length ? a.entrega : b.entrega);
-    const money = '$' + total.toFixed(2).replace('.', ',');
-    const texto = `✨ ¡Hola Crea3d! Quiero estos ${bloques.length} clickers ✨\n\n${a.nombre || b.nombre}\n\n` +
-      bloques.map((x, i) => `*━━━ Clicker ${i + 1} ━━━*\n${x}`).join('\n\n') +
-      (entrega.length ? '\n\n' + entrega.join('\n') : '') + `\n\n💰 *Total: ${money}* (tasa BCV)`;
-    return { texto, items, total };
+    const tieneDel = x => x.entrega.some(l => /^🛵/u.test(l)), entrega = tieneDel(a) ? a.entrega : tieneDel(b) ? b.entrega : (a.entrega.length ? a.entrega : b.entrega);
+    return { texto: armarPedido(a.nombre || b.nombre, a.bloques.concat(b.bloques), entrega, total), items, total };
+  }
+  // Productos de la hoja que lleva UN clicker (según su texto): lo que se cobra y lo incluido (base y switches)
+  function itemsDeBloque(b) {
+    const items = [], dudas = [], add = (producto, cantidad, precio) => { const x = items.find(i => i.producto === producto && i.precio === precio); if (x) x.cantidad += cantidad; else items.push({ producto, cantidad, precio }); };
+    const precioDe = l => { const m = /—\s*\$\s*([\d.,]+)/.exec(l); return m ? +m[1].replace(/\./g, '').replace(',', '.') : null; };
+    const lin = String(b || '').split('\n'), teclas = lin.filter(l => RE_TECLA.test(l)).length;
+    let sw = teclas;
+    if (teclas) {
+      add('Clicker – cada letra (base y cadena incluidas)', teclas, 1.5);
+      const bs = baseDe(teclas); if (bs) add(bs.nombre, 1, 0);
+    }
+    const MAPA = [[/Charm carita/i, 'Charm carita feliz'], [/Charm flor/i, 'Charm flor'], [/Charm pelota/i, 'Charm pelota de fútbol'], [/Charm personalizado/i, 'Charm personalizado (otro)'],
+      [/Aro redondo pequeño/i, 'Aro redondo pequeño (metal)'], [/Aro redondo grande/i, 'Aro redondo grande (metal)'], [/Corazón con puntitos/i, 'Corazón con puntitos (metal)'],
+      [/Flor con giratorio/i, 'Flor con giratorio (metal)'], [/Aro de llavero/i, 'Aro de llavero (en vez de cadena)'], [/Cadenita de colores/i, 'Cadenita de colores (en vez de la plateada)']];
+    const sinT = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    lin.forEach(l => {
+      const pr = precioDe(l); if (pr === null || /^(Subtotal|💰)/u.test(l) || /Delivery/i.test(l)) return;
+      const m = MAPA.find(x => x[0].test(l));
+      if (m) { add(m[1], 1, pr); return; }
+      const obj = datos.productos.find(x => esObjeto(x.nombre) && sinT(l).includes(sinT(x.nombre.replace('Clicker de objeto – ', ''))));
+      if (obj) { add(obj.nombre, 1, pr); sw++; return; }
+      dudas.push(l.replace(/\*/g, ''));
+    });
+    const SW = 'Switch para clicker (sueltos, incluido en el precio)';
+    if (sw && datos.productos.some(x => x.nombre === SW)) add(SW, sw, 0);
+    return { items, dudas, total: items.reduce((a, i) => a + i.cantidad * i.precio, 0) };
   }
   // mismo cliente (por teléfono) con otro pedido de clickers sin revisar: se ofrece juntarlos
   const telClave = t => { let d = String(t || '').replace(/\D/g, ''); return d.length >= 7 ? d.slice(-10) : ''; };
@@ -3168,6 +3256,12 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           return `<div class="imp-chips"><span class="imp-lab">${f ? '🖨️ Falta imprimir ' + f : '✓ Impreso'}</span>${pr.map(x => { const ok = hechoN(x) >= x.n;
             return `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${ok}">${ok ? '✓' : '○'} ${esc(x.nombre)}${x.n > 1 ? ' ×' + x.n : ''}</button>${x.n > 1 ? `<label class="lt-ncant" title="¿Cuántos de ${x.n} ya están listos?"><input type="number" min="0" max="${x.n}" value="${hechoN(x)}" inputmode="numeric" data-imp-cant="${esc(x.id + ':' + x.n)}" aria-label="Cuántos listos de ${x.n}">/${x.n} listos</label>` : ''}`; }).join('')}</div>`; })() : ''}
         ${p.diseno ? detalleWeb(p.diseno, p.items, p.estado === 'Pedido' || p.estado === 'Pagado' ? p.numero : null) : ''}
+        ${(p.estado === 'Pedido' || p.estado === 'Pagado') && (p.diseno || p.items.some(i => esLetra(i.producto))) ? (pegarClk === p.numero ? `<div class="pegar-clk" data-pegar-form="${esc(p.numero)}">
+            <label>Pega aquí el mensaje de WhatsApp del clicker que falta</label>
+            <textarea data-pegar-txt rows="6" placeholder="El mensaje que empieza con ✨ ¡Hola Crea3d! y trae 🔤 Palabra, las teclas y el link 3D"></textarea>
+            <div class="chico" data-pegar-prev></div>
+            <div class="acciones" style="margin-top:8px"><button type="button" class="btn chico primario" data-pegar-ok>Agregar al pedido</button><button type="button" class="btn chico" data-pegar-x>Cancelar</button></div></div>`
+          : `<button type="button" class="btn chico" data-clk-pegar="${esc(p.numero)}" style="margin:2px 0 8px">➕ Agregar clicker (pegar mensaje)</button>`) : ''}
         ${p.nota ? `<p class="chico" style="margin:4px 0 8px">📝 ${esc(p.nota)}</p>` : ''}
         ${cajaAbonos(p)}
         ${abonoAbierto === p.numero ? formAbono(p) : ''}
@@ -3313,6 +3407,21 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
     const pv = document.querySelector('[data-dis-prev]'); if (pv) pv.innerHTML = tiraDis(disEdit);
   };
   $('#listaPedidos').addEventListener('input', disCambio);
+  $('#listaPedidos').addEventListener('input', e => {
+    if (!e.target.matches('[data-pegar-txt]')) return;
+    const r = leerPegado(e.target.value), prev = e.target.closest('[data-pegar-form]').querySelector('[data-pegar-prev]');
+    prev.innerHTML = !e.target.value.trim() ? '' : r.bloques.length ? `Encontré <b>${r.bloques.length}</b> clicker${r.bloques.length > 1 ? 's' : ''}: <b>${esc(r.bloques.map(palabraDe).join(', '))}</b> · se suman <b>${fmt(r.total)}</b>` +
+      (r.dudas.length ? `<br>⚠️ Esto no lo reconocí (agrégalo a mano): ${esc(r.dudas.join(' · '))}` : '') : '⚠️ No encuentro ningún clicker en ese texto.';
+  });
+  $('#listaPedidos').addEventListener('click', e => {
+    const q = e.target.closest('[data-clk-quitar]');
+    if (q) { e.stopImmediatePropagation(); quitarClicker(q.dataset.clkQuitar, +q.dataset.clkN); return; }
+    const pg = e.target.closest('[data-clk-pegar]');
+    if (pg) { e.stopImmediatePropagation(); pegarClk = pg.dataset.clkPegar; pintarPedidos(); const t = document.querySelector('[data-pegar-txt]'); if (t) t.focus(); return; }
+    const f = e.target.closest('[data-pegar-form]'); if (!f) return;
+    if (e.target.closest('[data-pegar-x]')) { e.stopImmediatePropagation(); pegarClk = null; pintarPedidos(); return; }
+    if (e.target.closest('[data-pegar-ok]')) { e.stopImmediatePropagation(); agregarPegado(f.dataset.pegarForm, f.querySelector('[data-pegar-txt]').value); return; }
+  }, true);
   $('#listaPedidos').addEventListener('change', disCambio);
   // marcar como impresa una tecla, base o charm desde el pedido (se guarda igual que en la lista para imprimir)
   $('#listaPedidos').addEventListener('click', e => {
