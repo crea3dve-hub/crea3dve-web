@@ -1153,12 +1153,19 @@ function avisarCaja(){
     let ult = null; try{ ult = JSON.parse(localStorage.getItem("c3_ultimoPedido") || "null"); }catch(e){}
     if(ult && ult.firma === firma && Date.now() - ult.t < 30*60e3) return;   // exactamente el mismo: ya llegó
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
-    const reemplaza = ult && Date.now() - ult.t < 30*60e3 ? ult.id : "";
+    // solo reemplaza si es una CORRECCIÓN del mismo pedido (alguna palabra igual o casi igual).
+    // Si es otro nombre distinto (ej. SALLY y luego ASG), es un pedido aparte: antes se pisaba y se perdía uno.
+    const pareP = (a, b) => { a = String(a||"").toUpperCase(); b = String(b||"").toUpperCase(); if(a === b || (a.length > 1 && (a.includes(b) || b.includes(a)))) return true;
+      const d = Array.from({length:b.length+1}, (_, j) => j); for(let i = 1; i <= a.length; i++){ let prev = d[0]; d[0] = i;
+        for(let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1] === b[j-1] ? 0 : 1)); prev = t; } }
+      return d[b.length] <= Math.max(1, Math.floor(Math.min(a.length, b.length) / 3)); };
+    const mismo = ult && (!ult.pal || ult.pal.some(x => palabras.some(y => pareP(x, y))));
+    const reemplaza = ult && mismo && Date.now() - ult.t < 30*60e3 ? ult.id : "";
     const obj = {accion:"pedidoWeb", id, reemplaza,
       palabras: palabras.join(", "), texto: window.__pedidoCompleto ? textoFinal() : $("summary").textContent, items,
       tipo: "Clicker", nombre: cli.nombre || "", telefono: cli.telefono || ""};
     if(reemplaza){ try{ guardarPend(pendientes().filter(x => { try{ return JSON.parse(x.body).id !== reemplaza; }catch(e){ return true; } })); }catch(e){} }
-    try{ localStorage.setItem("c3_ultimoPedido", JSON.stringify({id, t: Date.now(), firma})); }catch(e){}
+    try{ localStorage.setItem("c3_ultimoPedido", JSON.stringify({id, t: Date.now(), firma, pal: palabras})); }catch(e){}
     enviarPedido(obj);
   }catch(e){}
 }
