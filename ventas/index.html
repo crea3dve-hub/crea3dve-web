@@ -927,7 +927,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261221150500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261221220000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -2600,8 +2600,15 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           // si pidió varios iguales: el pedido se crea con uno y aquí se suman los demás
           if (copias > 1) w.items.forEach(i => extra.push({ producto: i.producto, cantidad: i.cantidad * (copias - 1), precio: i.precio, precioManual: true }));
           let sw = 0;
+          // la base de cada clicker sale del diseño (teclas de cada uno). Antes salía de la fila de letras, y si las letras
+          // venían juntas en una sola fila (ej. 87 letras de 17 clickers) no se agregaba ninguna base.
+          const tecDe = (w.texto ? partirPedido(w.texto).bloques : []).map(b => b.split('\n').filter(l => RE_TECLA.test(l)).length).filter(n => n > 0);
+          const letrasItems = w.items.filter(i => esLetra(i.producto)).reduce((a, i) => a + i.cantidad, 0);
+          const usarTexto = tecDe.length && tecDe.reduce((a, n) => a + n, 0) === letrasItems;
+          if (usarTexto) { const cuenta = {}; tecDe.forEach(n => { const b = baseDe(n); if (b) cuenta[b.nombre] = (cuenta[b.nombre] || 0) + copias; });
+            Object.keys(cuenta).forEach(nb => extra.push({ producto: nb, cantidad: cuenta[nb], precio: 0, precioManual: true })); }
           w.items.forEach(i => {
-            if (esLetra(i.producto)) { const b = baseDe(i.cantidad); if (b) extra.push({ producto: b.nombre, cantidad: copias, precio: 0, precioManual: true }); sw += i.cantidad * copias; }
+            if (esLetra(i.producto)) { if (!usarTexto) { const b = baseDe(i.cantidad); if (b) extra.push({ producto: b.nombre, cantidad: copias, precio: 0, precioManual: true }); } sw += i.cantidad * copias; }
             else if (esObjeto(i.producto)) sw += i.cantidad * copias;
           });
           const SW = 'Switch para clicker (sueltos, incluido en el precio)';
