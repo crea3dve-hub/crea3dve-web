@@ -440,7 +440,8 @@ const AROS = [
   {id:"gra",  nombre:"Aro redondo grande",   desc:"mate",      precio:1.50, agotado:true, colores:[
     ["Rosado","#F27FAA"],["Fucsia","#C9346F"],["Rojo","#D8333A"],["Naranja","#F27A2B"],
     ["Amarillo","#F7DF4A"],["Verde","#6CD45A"],["Crema","#EBD9B8"],["Marrón","#6E4038"]]},
-  {id:"cor",  nombre:"Corazón con puntitos", desc:"",          precio:1.50, colores:[   // los que hay en stock (oct 2026)
+  {id:"cor",  nombre:"Corazón con puntitos", desc:"",          precio:1.50, oculto:true, colores:[   // oculto:true = no sale en la página (bórralo cuando vuelva a haber)
+      // los que hay en stock (oct 2026)
     ["Verde menta","#8CC98E","#E5603A"],["Verde lima","#94C83C","#F0D24C"],["Naranja","#DE7F3C","#EC4C8E"],
     ["Amarillo","#F2E24C","#E2B0E6"],["Blanco","#F3F2EE","#A6CDEE"]]},
   {id:"flor", nombre:"Flor con giratorio",   desc:"",          precio:1.50, agotado:true, colores:[["Celeste","#8CC8EE","#F7B6D2"]]},
@@ -449,7 +450,7 @@ const AROS = [
 // si todos los colores de un aro llegan a 0, el aro sale como "Agotado".
 const STOCK_AROS = {
   peq: {"Blanco":3,"Crema":4,"Nude":3,"Rosado claro":7,"Rosado":3,"Fucsia":1,"Rojo":2,"Naranja":3,"Amarillo":3,"Lima":2,"Celeste":1,"Lila":1,"Marrón":3,"Negro":2},
-  cor: {"Verde menta":0,"Verde lima":3,"Naranja":2,"Amarillo":0,"Blanco":1},
+  cor: {"Verde menta":0,"Verde lima":0,"Naranja":0,"Amarillo":0,"Blanco":0},   // agotados todos (24/12/2026)
 };
 AROS.forEach(a=>{ const inv = STOCK_AROS[a.id]; if(!inv) return;
   a.colores = a.colores.filter(c=>(inv[c[0]]||0) > 0); if(!a.colores.length){ a.agotado = true; a.colores = [["—","#CCCCCC"]]; } });
@@ -670,7 +671,7 @@ function render(){
     no:()=>`<line x1="12" y1="12" x2="32" y2="32" stroke="#999" stroke-width="3"/><circle cx="22" cy="22" r="14" fill="none" stroke="#bbb" stroke-width="3" stroke-dasharray="4 4"/>`
   };
   const afull = st.aros.length >= MAX_AROS;
-  $("aros").innerHTML = AROS.map(a=>{ const col = ({peq:"#C2A6F0",gra:"#F27FAA"}[a.id]||a.colores[0][1]);
+  $("aros").innerHTML = AROS.filter(a=>!a.oculto).map(a=>{ const col = ({peq:"#C2A6F0",gra:"#F27FAA"}[a.id]||a.colores[0][1]);
     return `<button class="aro${a.agotado?" agotado":""}" type="button" data-a="${a.id}" ${afull||a.agotado?"disabled":""}><svg viewBox="0 0 44 44">${ICON[a.id](col)}</svg>${a.nombre}<small>${a.agotado?"Agotado":money(a.precio)+" c/u"}</small></button>`; }).join("");
   $("aros").querySelectorAll(".aro").forEach(b=>b.onclick=()=>{ if(st.aros.length>=MAX_AROS) return; const a = AROS.find(x=>x.id===b.dataset.a); if(!a || a.agotado) return;
     const used = st.aros.filter(x=>x.t===a.id).map(x=>x.c), inv = STOCK_AROS[a.id]||{}, libre = k=>used.filter(u=>u===k[0]).length < (inv[k[0]]||99);
