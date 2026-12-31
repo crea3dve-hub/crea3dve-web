@@ -305,6 +305,9 @@ nav.tabs button:hover{color:var(--ink)}
   display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:16px;padding:12px 16px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
 .barra-total b{font-size:20px}
 .barra-total[hidden]{display:none}
+.clk-ent{position:relative;border:0;padding:0;background:none;cursor:pointer;border-radius:12px}
+.clk-ent[aria-pressed="true"] .teclas{opacity:.35}
+.clk-ent-ok{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#2F7D12;font-size:15px}
 .pegar-clk{background:var(--soft, #F2F4EE);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
 .pegar-clk textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px}
 .aviso-junta{background:color-mix(in srgb, #F2C94C 22%, transparent);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.5}
@@ -927,7 +930,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261231190000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261231184000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -1991,6 +1994,17 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   // las marcas de impreso van por número de clicker (V-0506-1-0…): al quitar uno, las de los siguientes se corren
   // Regalo = todos los precios del pedido en $0 (sigue contando el costo, así ves cuánto te costó regalarlo).
   // Quitarlo devuelve el precio de la lista de productos (lo incluido, como bases y switches, sigue en $0).
+  // Entrega por partes: cada clicker se marca "ya lo entregué" (se guarda con las marcas de Imprimir, igual en todos los equipos)
+  const entId = (numero, n) => numero + '-' + n + '-ent';
+  const clkEntregado = (numero, n) => { if (!ltHechas && datos.lote) aplicarLote(datos.lote); return !!ltHechas && ltHechas.has(entId(numero, n)); };
+  function toggleEntrega(numero, n) {
+    if (!ltHechas && datos.lote) aplicarLote(datos.lote); if (!ltHechas) return;
+    const id = entId(numero, n), sera = !ltHechas.has(id); sera ? ltHechas.add(id) : ltHechas.delete(id); ltCambio('hechas', id, sera);
+    const p = datos.ventas.find(v => v.numero === numero), tot = p && p.diseno ? bloquesDe(p.diseno).length : 0;
+    const ent = tot ? bloquesDe(p.diseno).filter((b, k) => clkEntregado(numero, k)).length : 0;
+    avisar(sera ? (ent >= tot ? '✓ Ya entregaste todos: toca "Entregado" para cerrar el pedido' : '📦 Entregado ' + ent + ' de ' + tot) : 'Marcado como no entregado');
+    pintarPedidos();
+  }
   function marcarRegalo(numero, quitar) {
     const p = datos.ventas.find(v => v.numero === numero); if (!p) return;
     const precioLista = n => { const x = datos.productos.find(y => y.nombre === n); return x ? x.precio : 0; };
@@ -2450,7 +2464,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
           .concat(chs.map(x => `<button type="button" class="imp-chip" data-imp="${esc(x.id)}" aria-pressed="${!!(ltHechas && ltHechas.has(x.id))}">${ltHechas && ltHechas.has(x.id) ? '✓' : '○'} ${charmDibujo(x, 20)} ${esc(charmNombre(x))}</button>`)) : [];
         if (numero && disEdit && disEdit.numero === numero && disEdit.n === n) return `<div class="web-clk">${bloques.length > 1 ? `<div class="tit">Clicker ${n + 1}</div>` : ''}${editorDiseno()}</div>`;
         const btnDis = numero ? `<button type="button" class="btn chico" data-dis-ed="${esc(numero)}" data-dis-n="${n}" style="width:auto">✏️ Cambiar letras y colores</button>` +
-          (bloques.length > 1 ? `<button type="button" class="btn chico peligro" data-clk-quitar="${esc(numero)}" data-clk-n="${n}" style="width:auto">🗑️ Quitar este clicker</button>` : '') : '';
+          (bloques.length > 1 ? `<button type="button" class="btn chico" data-clk-ent="${esc(numero)}" data-n="${n}" aria-pressed="${clkEntregado(numero, n)}" style="width:auto">${clkEntregado(numero, n) ? '✓ Ya lo entregué' : '📦 Ya lo entregué'}</button><button type="button" class="btn chico peligro" data-clk-quitar="${esc(numero)}" data-clk-n="${n}" style="width:auto">🗑️ Quitar este clicker</button>` : '') : '';
         return `<div class="web-clk">${bloques.length > 1 ? `<div class="tit">Clicker ${n + 1}${numero && detAbierto.has(numero + '-' + n) ? ` <button type="button" class="btn-listo" data-det="${esc(numero + '-' + n)}">Resumir ▲</button>` : ''}</div>` : ''}
           <div class="tira-fila">${tira}${copias > 1 ? `<span class="copias" title="Pidió ${copias} iguales">×${copias}</span>` : ''}${btnDis}</div>
           ${piezas.length ? `<div class="imp-chips"><span class="imp-lab">Imprimir</span>${piezas.join('')}</div>` : ''}
@@ -3273,8 +3287,11 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       if (porEntregar && !detAbierto.has(p.numero) && todoListo(p)) return `<div class="card listo">
         <div class="pedido-cab"><div><span class="num">${esc(p.numero)}</span> · ${esc(p.cliente || 'Sin nombre')}<div class="chico">${esc(p.fecha)} · ${esc(p.canal)}</div></div>
         <div style="text-align:right"><span class="pill ${conAbono(p) ? 'Abono' : esc(p.estado)}">${esc(conAbono(p) ? 'Abonó ' + Math.round(abonado(p) / p.total * 100) + '%' : PILL_TXT[p.estado] || p.estado)}</span><div style="font-weight:800;margin-top:4px">${regalo ? '🎁 Regalo' : fmt(p.total)}</div>${!regalo && p.total > 0 ? bsDePedido(p) : ''}</div></div>
-        <div class="listo-fila">${bloquesDe(p.diseno).map(b => { const base = /🧱 Base:\s*(?:\S+\s+)?\*([^*]+)\*/.exec(b); const ts = [...b.matchAll(/^\s*\d+\.\s*\*([^*]+)\*\s*→\s*tecla\s*(?:\S+\s+)?\*([^*]+)\*\s*·\s*letra\s*(?:\S+\s+)?\*([^*]+)\*/gm)];
-          return ts.length ? `<div class="teclas" style="background:${fondoBase(base && base[1], /🧱 Base:[^\n]*acanal/i.test(b))}">${ts.map(m => { const ch = SIMBOLO[m[1].trim().toLowerCase()] || m[1].trim(); return `<span class="tecla" style="background:${hexDe(m[2])};color:${hexDe(m[3])}">${capDe(ch, hexDe(m[3]), 20)}</span>`; }).join('')}</div>` : ''; }).join('')}
+        <div class="listo-fila">${bloquesDe(p.diseno).map((b, k) => { const varios = bloquesDe(p.diseno).length > 1, ent = varios && clkEntregado(p.numero, k); const base = /🧱 Base:\s*(?:\S+\s+)?\*([^*]+)\*/.exec(b); const ts = [...b.matchAll(/^\s*\d+\.\s*\*([^*]+)\*\s*→\s*tecla\s*(?:\S+\s+)?\*([^*]+)\*\s*·\s*letra\s*(?:\S+\s+)?\*([^*]+)\*/gm)];
+          const tira = ts.length ? `<div class="teclas" style="background:${fondoBase(base && base[1], /🧱 Base:[^\n]*acanal/i.test(b))}">${ts.map(m => { const ch = SIMBOLO[m[1].trim().toLowerCase()] || m[1].trim(); return `<span class="tecla" style="background:${hexDe(m[2])};color:${hexDe(m[3])}">${capDe(ch, hexDe(m[3]), 20)}</span>`; }).join('')}</div>` : '';
+          return tira && varios ? `<button type="button" class="clk-ent" data-clk-ent="${esc(p.numero)}" data-n="${k}" aria-pressed="${ent}" title="${ent ? 'Entregado: toca para desmarcar' : 'Toca si ya lo entregaste'}">${tira}${ent ? '<span class="clk-ent-ok">✓ Entregado</span>' : ''}</button>` : tira; }).join('')}
+          ${bloquesDe(p.diseno).length > 1 ? (() => { const tot = bloquesDe(p.diseno).length, ent = bloquesDe(p.diseno).filter((b, k) => clkEntregado(p.numero, k)).length;
+            return `<div class="chico" style="width:100%;margin:2px 0">${ent ? `📦 <b>Entregados ${ent} de ${tot}</b> · falta${tot - ent === 1 ? '' : 'n'} ${tot - ent}` : '📦 ¿Entregaste solo algunos? Toca cada clicker que ya entregaste'}</div>`; })() : ''}
           <button type="button" class="btn-listo" data-det="${esc(p.numero)}">✓ Listo para entregar · ver detalle</button></div>
         ${cajaAbonos(p)}
         ${abonoAbierto === p.numero ? formAbono(p) : ''}
@@ -3446,6 +3463,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       (r.dudas.length ? `<br>⚠️ Esto no lo reconocí (agrégalo a mano): ${esc(r.dudas.join(' · '))}` : '') : '⚠️ No encuentro ningún clicker en ese texto.';
   });
   $('#listaPedidos').addEventListener('click', e => {
+    const ce = e.target.closest('[data-clk-ent]');
+    if (ce) { e.stopImmediatePropagation(); toggleEntrega(ce.dataset.clkEnt, +ce.dataset.n); return; }
     const rg = e.target.closest('[data-regalo-ya]');
     if (rg) { e.stopImmediatePropagation(); marcarRegalo(rg.dataset.regaloYa, !!rg.dataset.quitar); return; }
     const ni = e.target.closest('[data-no-imp]');
