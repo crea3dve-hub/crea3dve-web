@@ -307,7 +307,7 @@ nav.tabs button:hover{color:var(--ink)}
 .barra-total[hidden]{display:none}
 .clk-ent{position:relative;border:0;padding:0;background:none;cursor:pointer;border-radius:12px}
 .clk-ent[aria-pressed="true"] .teclas{opacity:.35}
-.clk-ent-ok{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#2F7D12;font-size:15px}
+.clk-ent-ok{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;font-size:15px;color:#fff;background:#2F7D12;padding:6px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .pegar-clk{background:var(--soft, #F2F4EE);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
 .pegar-clk textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px}
 .aviso-junta{background:color-mix(in srgb, #F2C94C 22%, transparent);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.5}
@@ -930,7 +930,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261231184000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261231184200';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
