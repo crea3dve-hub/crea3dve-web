@@ -927,7 +927,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261231173500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261231190000';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -3266,6 +3266,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       if (p.estado !== 'Cancelado') botones.push(`<button class="btn chico" data-nota="${esc(p.numero)}">📄 ${p.estado === 'Pedido' && !regalo ? 'Nota de pedido' : 'Nota de entrega'}</button>`);
       if (p.estado === 'Entregado' && contactos(p.cliente).length) botones.push(`<a class="btn chico" style="text-decoration:none" target="_blank" rel="noopener" data-wa1="${esc(p.numero)}" href="https://wa.me/${telWa(contactos(p.cliente)[0].telefono)}?text=${encodeURIComponent(textoNota(p))}">📲 WhatsApp${enviadas[p.numero] ? ' ✓' : ''}</a>`);
       botones.push(`<button class="btn chico" data-editar="${esc(p.numero)}">✏️ Editar</button>`);
+      // pedidos del archivo (oct–nov, ya cerrados): solo se pueden ver y sacar su nota; no se editan
+      if (p.archivado) botones.splice(0, botones.length, `<button class="btn chico" data-nota="${esc(p.numero)}">📄 Nota de entrega</button>`, `<span class="chico" style="align-self:center">📦 En el archivo (oct–nov)</span>`);
       if (editando === p.numero) return editorPedido(p);
       const porEntregar = p.estado === 'Pedido' || p.estado === 'Pagado';
       if (porEntregar && !detAbierto.has(p.numero) && todoListo(p)) return `<div class="card listo">
