@@ -927,7 +927,7 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   const API_FIJA = 'https://script.google.com/macros/s/AKfycbzkTdLOdeIBCpol8gBECUeZuJoHF0S_FhYn-aP_NrzS8QorEYJKSdxZlbY6yEtJ5VWY4A/exec';
 
   const $ = s => document.querySelector(s);
-  const VERSION_PAGINA = '20261221233500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
+  const VERSION_PAGINA = '20261231173500';   // igual que ventas/version.txt: al publicar cambios se suben los dos
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const borrar = k => { try { localStorage.removeItem(k); } catch (e) {} };
@@ -1989,6 +1989,22 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
   var agregandoA = null;
   var pegarClk = null;   // pedido al que se le está pegando un clicker
   // las marcas de impreso van por número de clicker (V-0506-1-0…): al quitar uno, las de los siguientes se corren
+  // Regalo = todos los precios del pedido en $0 (sigue contando el costo, así ves cuánto te costó regalarlo).
+  // Quitarlo devuelve el precio de la lista de productos (lo incluido, como bases y switches, sigue en $0).
+  function marcarRegalo(numero, quitar) {
+    const p = datos.ventas.find(v => v.numero === numero); if (!p) return;
+    const precioLista = n => { const x = datos.productos.find(y => y.nombre === n); return x ? x.precio : 0; };
+    const nuevos = p.items.filter(i => i.fila && i.producto !== 'Delivery' && !(quitar && esIncluido(i)))
+      .map(i => ({ i, precio: quitar ? precioLista(i.producto) : 0 })).filter(x => x.precio !== x.i.precio);
+    if (!nuevos.length) { avisar(quitar ? 'No encontré precios para devolverle a este pedido: corrígelos con ✏️ Editar' : 'Ya está todo en $0', true); return; }
+    const total = Math.round(p.items.reduce((a, i) => { const n = nuevos.find(x => x.i === i); return a + i.cantidad * (n ? n.precio : i.precio); }, 0) * 100) / 100;
+    if (!confirm(quitar ? '¿' + numero + ' ya no es regalo? Vuelve a costar ' + fmt(total) + '.' : '¿Marcar ' + numero + ' (' + (p.cliente || 'sin nombre') + ') como regalo?\nTodo queda en $0 y ya no sale como "sin pagar".')) return;
+    accionFondo({ accion: 'editar', numero, items: nuevos.map(x => ({ fila: x.i.fila, producto: x.i.producto, precio: x.precio, precioCambiado: true })) },
+      quitar ? numero + ' ya no es regalo' : '🎁 ' + numero + ' es un regalo');
+    p.items = p.items.map(i => { const n = nuevos.find(x => x.i === i); return n ? Object.assign({}, i, { precio: n.precio, total: i.cantidad * n.precio }) : i; });
+    p.total = total;
+    pintarPedidos();
+  }
   function correrMarcas(numero, n) {
     if (!ltHechas && datos.lote) aplicarLote(datos.lote);
     if (!ltHechas) return;
@@ -3237,6 +3253,9 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       else if (debe(p)) botones.push(`<button class="btn chico primario" data-num="${esc(p.numero)}" data-e="Entregado" data-pide="1">Ya pagó todo</button>`);
       if (porCobrar) botones.push(`<button class="btn chico" data-abono="${esc(p.numero)}">💵 Pagó una parte</button>`);
       if (p.estado === 'Pedido' || p.estado === 'Pagado') botones.push(`<button class="btn chico" data-num="${esc(p.numero)}" data-e="Entregado">Entregado</button>`);
+      // regalo directo desde el pedido (todo a $0), sin entrar a Editar
+      if (p.estado !== 'Cancelado' && !abonado(p)) botones.push(regalo ? `<button class="btn chico" data-regalo-ya="${esc(p.numero)}" data-quitar="1">↩︎ Ya no es regalo</button>`
+        : (p.estado === 'Pedido' ? `<button class="btn chico" data-regalo-ya="${esc(p.numero)}">🎁 Es un regalo</button>` : ''));
       // sacar (o volver a poner) el pedido de la lista de Imprimir, sin tocar el pedido
       if ((p.estado === 'Pedido' || p.estado === 'Pagado') && datos.lote) { if (!ltFuera) aplicarLote(datos.lote);
         botones.push(ltFuera.has(p.numero) ? `<button class="btn chico" data-no-imp="${esc(p.numero)}">🖨️ Volver a Imprimir</button>`
@@ -3425,6 +3444,8 @@ nav.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--a
       (r.dudas.length ? `<br>⚠️ Esto no lo reconocí (agrégalo a mano): ${esc(r.dudas.join(' · '))}` : '') : '⚠️ No encuentro ningún clicker en ese texto.';
   });
   $('#listaPedidos').addEventListener('click', e => {
+    const rg = e.target.closest('[data-regalo-ya]');
+    if (rg) { e.stopImmediatePropagation(); marcarRegalo(rg.dataset.regaloYa, !!rg.dataset.quitar); return; }
     const ni = e.target.closest('[data-no-imp]');
     if (ni) { e.stopImmediatePropagation(); if (!ltFuera) aplicarLote(datos.lote); const v = ni.dataset.noImp, sera = !ltFuera.has(v);
       sera ? ltFuera.add(v) : ltFuera.delete(v); ltCambio('fuera', v, sera); avisar(sera ? v + ' ya no sale en Imprimir' : v + ' vuelve a salir en Imprimir'); pintarPedidos(); return; }
